@@ -248,9 +248,11 @@ def _read_latex(path: Path, everything: bool) -> Source:
     for name in (name.strip() for names in _BIBLIOGRAPHY.findall(text) for name in names.split(",")):
         if not name:
             continue
+        # The name as it is written, and then as LaTeX reads it: "biblio" is biblio.bib.
         found = next((c for c in (path.parent / name, path.parent / (name + ".bib")) if c.is_file()), None)
         if found is None:
-            notes.append(f"{path.name} names the BibTeX file {name}, which is not beside it.")
+            tried = f"{name} is not" if name.lower().endswith(".bib") else f"neither {name} nor {name}.bib is"
+            notes.append(f"{path.name} names the bibliography {name}, but {tried} in its folder.")
         elif found not in files:
             files.append(found)
     if files:
@@ -480,13 +482,16 @@ def _run(args: argparse.Namespace, client: Sender | None, stdout: TextIO, stderr
     style = _style(heading)
     path: Path = args.file
     source = read(path, everything=args.all)
-    for note in source.notes:
-        print(style.warn(note), file=stderr)
     references = source.references
     identified = [reference for reference in references if reference.identifiers]
+    # With no reference at all, what could not be read is why: the error, not a remark before it.
+    unread = not references and bool(source.notes)
+    for note in source.notes:
+        print(f"scix-missing: {note}" if unread else style.warn(note), file=stderr)
     if not identified:
-        what = "has no references" if not references else "has no reference with a DOI, an arXiv number or a bibcode"
-        print(f"scix-missing: {source.where} {what}.", file=stderr)
+        if not unread:
+            what = "has no references" if not references else "has no reference with a DOI, an arXiv number or a bibcode"
+            print(f"scix-missing: {source.where} {what}.", file=stderr)
         return 2
     noun = "reference" if len(references) == 1 else "references"
     print(style.accent(f"{path.name}: {len(references)} {noun} in {source.where}"), file=heading, flush=True)

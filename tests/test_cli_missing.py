@@ -120,12 +120,32 @@ def test_every_entry_is_used_when_the_text_cites_none_or_all(tmp_path: Path, tex
     assert len(source.references) == 2 and source.where == "refs.bib" and source.notes == []
 
 
+def test_a_bibliography_is_the_file_named_or_else_that_name_with_bib_after_it(tmp_path: Path) -> None:
+    paper = tmp_path / "manuscript.tex"
+    paper.write_text(r"\cite{one} \bibliography{biblio}{}")
+    # LaTeX reads "biblio" as biblio.bib.
+    (tmp_path / "biblio.bib").write_text(bib("one"))
+    assert read(paper).where == "biblio.bib (1 of its 1 entries are cited)"
+    # A file of exactly the name given comes first.
+    (tmp_path / "biblio").write_text(bib("one", "two"))
+    assert read(paper).where == "biblio (1 of its 2 entries are cited)"
+    # With neither, that is the error, and it says where it looked.
+    (tmp_path / "biblio").unlink()
+    (tmp_path / "biblio.bib").unlink()
+    status, out, err, api = run(str(paper))
+    assert (status, out, api.requests) == (2, "", [])
+    assert err == "scix-missing: manuscript.tex names the bibliography biblio, but neither biblio nor biblio.bib is in its folder.\n"
+    paper.write_text(r"\cite{one} \addbibresource{biblio.bib}")
+    _, _, err, _ = run(str(paper))
+    assert err == "scix-missing: manuscript.tex names the bibliography biblio.bib, but biblio.bib is not in its folder.\n"
+
+
 def test_without_a_bibtex_file_the_reference_list_is_read(tmp_path: Path) -> None:
     paper = tmp_path / "paper.tex"
     paper.write_text(r"\cite{casey} \bibliography{lost,}" + BIBITEMS)
     source = read(paper)
     assert len(source.references) == 7 and source.where == "the reference list of paper.tex"
-    assert source.notes == ["paper.tex names the BibTeX file lost, which is not beside it."]
+    assert source.notes == ["paper.tex names the bibliography lost, but neither lost nor lost.bib is in its folder."]
     # The list BibTeX wrote, when the manuscript has neither.
     paper.write_text(r"\cite{casey} \input{paper} \input{absent}")
     (tmp_path / "paper.bbl").write_text(BIBITEMS)
