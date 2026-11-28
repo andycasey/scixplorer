@@ -52,7 +52,7 @@ Before a document search is compiled, a planner (`search.plan`) rewrites it, in 
    document relation that leads to that model.
 2. Each relation condition is evaluated in Python against the related model, and replaced by the matching
    identifiers: journal titles become `bibstem` values, affiliations become `aff_id` values, concepts and
-   features become `uat_id` and `planetary_feature_id` values. At most 1000 are allowed.
+   features become `uat_id` and `planetary_feature_id` values. They must fit in one request.
 3. Library membership is left to SciX (`docs(library/<id>)`), or, with
    `config.library_membership = "bibcodes"`, replaced by the library's bibcodes.
 4. The tree is simplified. A condition that can never match ends the planning: no request is sent.

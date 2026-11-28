@@ -27,7 +27,8 @@ which endpoint to use. It is pure (no I/O) and runs these passes in order:
    streaming (with offset and limit then applied locally, as for a refinement).
    A search that would filter locally while ADS is sent ``*:*`` (apart from the
    default collection) is refused: it would download the whole index.
-7. Compile, adding a final sort key so that pages are stable.
+7. Compile, adding a final sort key so that pages are stable. A search that does not
+   fit in one request line (:data:`MAX_REQUEST_LINE`) is refused.
 
 :class:`SearchBackend` executes plans in the sans-IO protocol of :mod:`scixplorer.query`.
 """
@@ -40,7 +41,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from . import _config, evaluate, solr
-from .client import Request, Response
+from .client import Request, Response, request_line_length
 from .exceptions import APIError, NotLocallyEvaluable, QueryError, UnsupportedQueryError
 from .expr import (
     EVERYTHING,
@@ -72,7 +73,7 @@ from .query import Explanation, Query
 __all__ = [
     "BIGQUERY_PATH",
     "MAX_PAGE_SIZE",
-    "MAX_RELATED_VALUES",
+    "MAX_REQUEST_LINE",
     "POSITIONAL_FIELDS",
     "QUERY_PATH",
     "ResultPage",
@@ -82,8 +83,11 @@ __all__ = [
     "to_solr",
 ]
 
-#: Most keys a relation predicate may resolve to: one GET request cannot carry more clauses.
-MAX_RELATED_VALUES = 1000
+#: The longest HTTP request line the search service reads, in bytes; it answers a longer
+#: one with 400 "Request Line is too large". The line holds the query, the field list and
+#: the sort, so this is what limits how many values a condition can list: about 250
+#: ``aff_id`` values in a count, and fewer when many fields are selected.
+MAX_REQUEST_LINE = 4094
 
 #: Most rows ADS returns per search request.
 MAX_PAGE_SIZE = 2000
@@ -105,6 +109,12 @@ _STRATEGIES = ("docs", "bibcodes")
 #: specific documents: a top-level condition on one exempts a search from the
 #: default collection.
 _ALSO_NAMING = ("identifier", "doi", "alternate_bibcode")
+
+#: How a note ends that says how many values a relation was resolved to (see ``_keys_condition``).
+_VALUES_NOTE = "value(s)"
+
+#: The field list of the shortest request a search can make (as ``count()`` sends it).
+_COUNT_FL = ("bibcode",)
 
 #: Fields through which a filter names the collection itself, and how raw Solr text does.
 _COLLECTION_FIELDS = ("database", "collection")
@@ -150,7 +160,11 @@ class SearchPlan:
         return QUERY_PATH if self.bigquery_bibcodes is None else BIGQUERY_PATH
 
     def request(self, start: int, rows: int, *, fl: Sequence[str] | None = None) -> Request:
-        """The request for ``rows`` results from position ``start`` (``fl`` overrides the fields)."""
+        """The request for ``rows`` results from position ``start`` (``fl`` overrides the fields).
+
+        Raises :class:`~scixplorer.exceptions.UnsupportedQueryError` if its request line
+        would be longer than :data:`MAX_REQUEST_LINE`, which ADS does not read.
+        """
         params: dict[str, Any] = {
             "q": self.q,
             "fl": ",".join(self.fl if fl is None else fl),
@@ -159,15 +173,34 @@ class SearchPlan:
             "rows": rows,
         }
         if self.bigquery_bibcodes is None:
-            return Request("GET", QUERY_PATH, params=params)
-        params["fq"] = "{!bitset}"
-        return Request(
-            "POST",
-            BIGQUERY_PATH,
-            params=params,
-            content="bibcode\n" + "\n".join(self.bigquery_bibcodes),
-            headers={"Content-Type": "big-query/csv"},
-            idempotent=True,
+            request = Request("GET", QUERY_PATH, params=params)
+        else:
+            params["fq"] = "{!bitset}"
+            request = Request(
+                "POST",
+                BIGQUERY_PATH,
+                params=params,
+                content="bibcode\n" + "\n".join(self.bigquery_bibcodes),
+                headers={"Content-Type": "big-query/csv"},
+                idempotent=True,
+            )
+        length = request_line_length(request, _config.config.api_url)
+        if length > MAX_REQUEST_LINE:
+            raise UnsupportedQueryError(self._too_long(length, len(params["fl"])))
+        return request
+
+    def _too_long(self, length: int, fl_length: int) -> str:
+        """Why a request line of ``length`` bytes cannot be sent, and what would shorten it."""
+        lists = [note for note in self.notes if _VALUES_NOTE in note]
+        if lists:
+            advice = "Narrow the condition on the related model (" + "; ".join(lists) + ")"
+        else:
+            advice = "Use fewer values or conditions"
+        fewer_fields = ", or select fewer fields" if fl_length > len(",".join(_COUNT_FL)) else ""
+        return (
+            f"This search does not fit in one request: its request line would be {length} bytes, and "
+            f"SciX reads at most {MAX_REQUEST_LINE} (the query is {len(self.q)} characters long, the "
+            f"field list {fl_length}). {advice}{fewer_fields}."
         )
 
 
@@ -334,13 +367,7 @@ def _keys_condition(
     if not keys:
         notes.append(f"{label}: {how}; no {relation.related_model.__name__} matched, so this condition matches nothing")
         return NOTHING
-    if len(keys) > MAX_RELATED_VALUES:
-        raise UnsupportedQueryError(
-            f"{label}: {len(keys)} {relation.related_model.__name__} rows matched "
-            f"{_describe(predicate)}, but at most {MAX_RELATED_VALUES} {relation.key} values fit in "
-            f"one search request. Narrow the {relation.related_model.__name__} condition."
-        )
-    notes.append(f"{label}: {how}; matched as {relation.key} in {len(keys)} value(s)")
+    notes.append(f"{label}: {how}; matched as {relation.key} in {len(keys)} {_VALUES_NOTE}")
     return In(key_field, tuple(keys))
 
 
@@ -499,7 +526,7 @@ def _finish(query: Query[Any], resolved: _Resolved, library_bibcodes: Mapping[st
     if scope is not None:
         remaining = simplify(And((remaining, scope)))
     refinement = refinements[0] if len(refinements) == 1 else And(refinements) if refinements else None
-    return SearchPlan(
+    search = SearchPlan(
         q=solr.compile(remaining),
         fl=fl,
         sort=sort,
@@ -509,6 +536,11 @@ def _finish(query: Query[Any], resolved: _Resolved, library_bibcodes: Mapping[st
         refinement=refinement,
         refinement_fl=tuple(f.solr_name for name, f in model._fields.items() if name in read),
     )
+    # A search too long to send is refused here, when it is planned. The shortest request it
+    # can make is tried (a count), so that count() works where fetching every field would not;
+    # each request is checked again when it is built.
+    search.request(0, 0, fl=_COUNT_FL)
+    return search
 
 
 def _whole_index_message(exclude: frozenset[str] | None, refinements: tuple[Expr, ...]) -> str:

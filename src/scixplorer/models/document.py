@@ -172,8 +172,8 @@ class Document(Model):
     :class:`~scixplorer.models.affiliation.Affiliation`,
     :class:`~scixplorer.models.uat.UATConcept` and
     :class:`~scixplorer.models.planetary.PlanetaryFeature` objects, and can be searched
-    by their fields (``Document.journal.title.contains("astro")``), as can those
-    models' fields directly (``Journal.title.contains("astro")``). The last two
+    by their fields (``Document.journal.title.contains("gravitation")``), as can those
+    models' fields directly (``Journal.title.contains("gravitation")``). The last two
     need their data downloaded once (``scixplorer.data.refresh("uat")``,
     ``scixplorer.data.refresh("planetary_features")``), except to match ids directly
     (``Document.uat_concepts == 498``). Each such condition is about any related

@@ -137,7 +137,7 @@ phrase.
 SciX rejects a pattern that starts with a wildcard, on every field. So `like("*astro")` and
 `contains("astro")` on a field of `Document` raise `UnsupportedQueryError` when the search is planned,
 before any request is made. `contains()` does work on the models that are searched locally, including
-through a relation: `Document.journal.title.contains("astro")`.
+through a relation: `Document.journal.title.contains("gravitation")`.
 
 ## Combine conditions
 

@@ -47,16 +47,16 @@ case and about 60 to 100 in a normal run:
 | Shared fixtures: pinned records (1), default fields (1), sample (1), probes (at most 10) | 13 | 4 |
 | `test_records.py` (deferred fields, at most 4) | 4 | 1 |
 | `test_exactness.py` (`=field` table at most 7, author counts 2, `=bibcode` 2) | 11 | 6 |
-| `test_query_syntax.py` | 27 | 26 |
+| `test_query_syntax.py` | 27 | 27 |
 | `test_operators.py` | 9 | 9 |
 | `test_paging.py` | 8 | 8 |
 | `test_services.py` (one request per service) | 6 | 6 |
 | `test_libraries.py` | 2 | 2 |
 | `test_authors.py` (per-author arrays and `pos()`: all checks in one request, then one per check, at most 9) | 10 | 1 |
-| **`--live`** | **90** | **63** |
+| **`--live`** | **90** | **64** |
 | `test_libraries.py` with `--live-library` (paging at most 4) | +10 | +9 |
 | `test_libraries_write.py` with `--live-write` (16 changes, 6 deletions) | +22 | +22 |
-| **With both flags** | **122** | **94** |
+| **With both flags** | **122** | **95** |
 
 Retries are extra: the live client retries a 502/503/504 once, and the retry
 counts. The schema-drift test makes one request to GitHub, which is not counted.
@@ -125,7 +125,7 @@ What to change when an assumption is broken:
 | `test_query_syntax.py::test_nothing_matches_nothing` | `*:* AND -*:*` finds nothing | `solr._NOTHING` |
 | `test_query_syntax.py::test_integer_value_list` | `year:(2014 OR 2015)` matches either year | `solr._compile_in` |
 | `test_query_syntax.py::test_inline_bibcode_list_at_the_limit` | 50 bibcodes fit inline in one GET | `config.max_inline_bibcodes` |
-| `test_query_syntax.py::test_long_affiliation_id_list` | 1000 `aff_id` values fit in one GET (the findings give the query length) | `search.MAX_RELATED_VALUES` |
+| `test_query_syntax.py::test_longest_request_line` | A request line of 4094 bytes is answered and a longer one is not (the findings give both lengths) | `search.MAX_REQUEST_LINE` |
 | `test_query_syntax.py::test_single_token_wildcard` | `title:exoplan*` is a prefix match | `solr._compile_pattern` |
 | `test_query_syntax.py::test_escaped_specials_in_wildcard` | `title:star\-form*` is accepted | `solr._LUCENE_SPECIALS` |
 | `test_query_syntax.py::test_wildcard_inside_phrase` | `author:"Last, I*"` matches that author | `solr._compile_pattern` (quoted form) |

@@ -97,31 +97,31 @@ in_australia = (
 ```
 
 Without `any(...)`, a country condition is met by anyone on the paper. This search finds a paper although
-this person never gave a German institution; two of her co-authors did:
+this person never gave a Canadian institution; one of her co-authors did:
 
 ```python
-anyone_in_germany = (
+anyone_in_canada = (
     Document
     .select(Document.bibcode)
-    .where((Document.orcid == who) & (Document.affiliation.country_code == "DE"))
+    .where((Document.orcid == who) & (Document.affiliation.country_code == "CA"))
 )
-[paper.bibcode for paper in anyone_in_germany]
-# -> ['2006MNRAS.372..961K']
+[paper.bibcode for paper in anyone_in_canada]
+# -> ['2008ApJ...681.1183K']
 ```
 
 Inside `any(...)` the same two conditions find nothing, which is the right answer:
 
 ```python
-in_germany = (
+in_canada = (
     Document
     .select(Document.bibcode)
     .where(
         Document.authors.any(
-            (Author.orcid == who) & (Author.affiliation.country_code == "DE")
+            (Author.orcid == who) & (Author.affiliation.country_code == "CA")
         )
     )
 )
-[paper.bibcode for paper in in_germany]
+[paper.bibcode for paper in in_canada]
 # -> []
 ```
 

@@ -121,21 +121,24 @@ watched = (
     .where(
         (Document.orcid == me)
         & Document.authors.any(
-            (Author.orcid != me) & Author.affiliation.country_code.in_(["CA", "DE"])
+            (Author.orcid != me) & Author.affiliation.country_code.in_(["CA", "NZ"])
         )
     )
 )
 [paper.bibcode for paper in watched]
-# -> ['2006MNRAS.372..961K', '2008ApJ...681.1183K']
+# -> ['2008ApJ...681.1183K']
 ```
 
 SciX narrows the search to your papers that have any author at an institution in those countries, and the
 client then checks each one for a co-author who is there (see
 [where conditions are checked]({{< ref "usage/authors#where-conditions-are-checked" >}})).
 
-This form does not work for "every country except a few". The client sends the countries as a list of
-institutions, at most 1000 of them, and the institutions outside any short list of countries number in
-the thousands. That is why the report above searches by ORCID iD and sorts the authors in Python.
+The client sends the countries as a list of their institutions, and that list must fit in one request,
+which holds about 250 of them (see
+[the length of a search]({{< ref "usage/errors-and-limits#related-values" >}})). Canada and New Zealand
+have 192 between them; Germany alone has 374, and is refused. So this form does not work for a large
+country, nor for "every country except a few": the institutions outside any short list of countries number
+in the thousands. That is why the report above searches by ORCID iD and sorts the authors in Python.
 
 ## With `ads`
 

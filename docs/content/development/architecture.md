@@ -158,7 +158,7 @@ what the client filters while streaming. It is pure given its inputs. In order:
    the one document relation that leads to that model; none or several is a `QueryError`.
 2. **Resolve relations.** Each `Related` is evaluated against the related model's in-memory rows (with
    requests refused) and replaced by `In(<owner key field>, keys)`. A predicate comparing only the key is
-   used as given. More than `MAX_RELATED_VALUES` (1000) keys is an `UnsupportedQueryError`.
+   used as given.
 3. **Simplify**, then handle **library membership**: with `config.library_membership == "docs"`, `InLibrary`
    stays for the compiler (`docs(library/<id>)`); with `"bibcodes"`, it is replaced by the library's
    bibcodes, which the backend fetches before planning.
@@ -178,7 +178,10 @@ what the client filters while streaming. It is pure given its inputs. In order:
    `/search/bigquery` (several are intersected); a top-level negated one is excluded while streaming;
    anywhere else is an `UnsupportedQueryError`. A plan that would filter locally while `q` is `*:*`
    (ignoring the collection) is refused: it would download the whole index.
-8. **Compile** `q`.
+8. **Compile** `q`, and refuse a search whose shortest request (a count) has a request line longer than
+   `MAX_REQUEST_LINE` (4094 bytes, all the search service reads): an `UnsupportedQueryError` that names
+   the relations resolved to many values. `SearchPlan.request()` checks each request it builds in the same
+   way, because the field list is in the request line too.
 
 When the plan filters locally (excluded bibcodes or refinements), `SearchBackend` requests full pages and
 applies offset and limit itself, and `count()` pages through the results counting survivors.

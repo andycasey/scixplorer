@@ -274,7 +274,7 @@ class TextExpr(FieldExpr):
         planetary features, libraries). ADS rejects a pattern that starts with a
         wildcard, so on a field of ``Document`` the search raises
         :class:`~scixplorer.exceptions.UnsupportedQueryError`; a condition on a related
-        model, such as ``Document.journal.title.contains("astro")``, is resolved locally and works.
+        model, such as ``Document.journal.title.contains("gravitation")``, is resolved locally and works.
         """
         if not isinstance(text, str):
             raise TypeError(f"{self!r}.contains() needs a str, not {text!r}")

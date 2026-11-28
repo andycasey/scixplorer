@@ -143,8 +143,8 @@ by the year they were named.
 
 ## Things to know
 
-- One condition may select at most 1000 features, because their identifiers must fit in one request. Mars
-  alone has more than 1000 named craters, so "every Martian crater" is refused with
+- The identifiers of the features one condition selects must fit in one request, which holds a few
+  hundred. Mars alone has more than 1000 named craters, so "every Martian crater" is refused with
   `UnsupportedQueryError`. Narrow the features by name, by a rarer kind or by approval year; see
   [Vocabularies]({{< ref "usage/vocabularies#limits" >}}).
 - Only records that SciX has tagged with a feature are found. To widen the search, join a text condition

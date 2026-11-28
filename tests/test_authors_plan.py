@@ -13,7 +13,7 @@ from scixplorer.expr import EVERYTHING, And, Expr, Not, SolrLiteral, simplify
 from scixplorer.models.affiliation import Affiliation
 from scixplorer.models.author import Author
 from scixplorer.models.document import Document
-from scixplorer.search import MAX_RELATED_VALUES, SearchPlan, plan, to_solr
+from scixplorer.search import SearchPlan, plan, to_solr
 
 
 def ids(expr: Expr) -> list[str]:
@@ -39,7 +39,7 @@ def plan_of(expr: Expr, *fields: Any) -> SearchPlan:
 
 
 def test_fixture_data() -> None:
-    assert 1 < len(NZ) < len(AU) <= MAX_RELATED_VALUES
+    assert 1 < len(NZ) < len(AU)
 
 
 # Exact: the condition is the Solr query; nothing is checked client-side.
@@ -312,11 +312,12 @@ def test_author_affiliation_notes_and_limit() -> None:
         note.startswith("Document.authors.any(...): Author.affiliation:") and f"matched as aff_id in {n} value(s)" in note
         for note in notes
     )
-    keys = [f"A{i:05d}" for i in range(MAX_RELATED_VALUES + 1)]
-    assert plan_of(Document.authors.any(Author.affiliation.in_(keys[:-1]))).q.startswith("aff_id:(")
-    with pytest.raises(UnsupportedQueryError, match=f"at most {MAX_RELATED_VALUES} aff_id values"):
+    keys = [f"A{i:05d}" for i in range(400)]
+    assert plan_of(Document.authors.any(Author.affiliation.in_(keys[:100]))).q.startswith("aff_id:(")
+    too_long = "does not fit in one request.*Author.affiliation: .* matched as aff_id in 400 value"
+    with pytest.raises(UnsupportedQueryError, match=too_long):
         plan_of(Document.authors.any(Author.affiliation.in_(keys)))
-    with pytest.raises(UnsupportedQueryError, match=f"at most {MAX_RELATED_VALUES} aff_id values"):
+    with pytest.raises(UnsupportedQueryError, match=too_long):
         plan_of(Document.authors[0].any((Author.affiliation.in_(keys)) & (Author.name == "x")))
 
 
@@ -340,7 +341,7 @@ def test_relation_condition_that_cannot_be_evaluated_locally() -> None:
 
 
 def test_conditions_in_branches_that_cannot_match_are_not_resolved() -> None:
-    keys = [f"A{i:05d}" for i in range(MAX_RELATED_VALUES + 1)]
+    keys = [f"A{i:05d}" for i in range(400)]
     expr = (Document.journal.title == "No Such Journal") & Document.authors.any(Author.affiliation.in_(keys))
     assert plan_of(expr).empty
 

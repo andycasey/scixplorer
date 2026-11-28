@@ -123,5 +123,6 @@ print(query.explain())
 # -> No request is made: the filter can never match.
 ```
 
-At most 1000 journals may match one condition. See
+The abbreviations of the journals that match are sent in the query, which must fit in one request: a
+condition that matches several hundred journals, such as `Journal.title.contains("astro")`, is refused. See
 [Errors and limits]({{< ref "usage/errors-and-limits#related-values" >}}).

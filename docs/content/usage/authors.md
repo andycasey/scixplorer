@@ -16,8 +16,8 @@ SciX stores what it knows about authors as separate lists on the document, one e
 ORCID lists. A condition on one list means "any entry", so two conditions can be met by two different
 authors.
 
-Suppose you want papers by L. Kewley written at a German institution. This finds one, but Kewley was in
-Hawaii; the German affiliation belongs to her co-authors:
+Suppose you want papers by L. Kewley written at a Canadian institution. This finds one, but Kewley was in
+Hawaii; the Canadian affiliation belongs to a co-author:
 
 ```python
 from scixplorer import Affiliation, Author, Document, search
@@ -25,10 +25,10 @@ from scixplorer import Affiliation, Author, Document, search
 careless = (
     Document
     .select(Document.bibcode)
-    .where((Document.author == "Kewley, L") & (Document.affiliation.country_code == "DE"))
+    .where((Document.author == "Kewley, L") & (Document.affiliation.country_code == "CA"))
 )
 [paper.bibcode for paper in careless]
-# -> ['2006MNRAS.372..961K']
+# -> ['2008ApJ...681.1183K']
 ```
 
 ## One author: `Document.authors.any()`
@@ -42,7 +42,7 @@ careful = (
     .select(Document.bibcode)
     .where(
         Document.authors.any(
-            (Author.name == "Kewley, L") & (Author.affiliation.country_code == "DE")
+            (Author.name == "Kewley, L") & (Author.affiliation.country_code == "CA")
         )
     )
 )

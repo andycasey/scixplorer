@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from types import TracebackType
 from typing import Any
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 
@@ -501,6 +502,20 @@ def service_for(path: str) -> str:
 
 def _join_url(base: str, path: str) -> str:
     return f"{base.rstrip('/')}/{path.lstrip('/')}"
+
+
+def request_line_length(request: Request, api_url: str) -> int:
+    """The bytes in the HTTP request line (``GET /v1/path?query HTTP/1.1``) that sends ``request`` to ``api_url``.
+
+    The query string is encoded exactly as :class:`Client` encodes it. httpx builds no URL
+    with a query above 64 KiB; the length of such a one is that of its usual URL encoding.
+    """
+    params = _encode_params(request.params)
+    try:
+        target = len(httpx.URL(_join_url(api_url, request.path), params=params).raw_path)
+    except httpx.InvalidURL:
+        target = len(urlsplit(_join_url(api_url, request.path)).path) + 1 + len(urlencode(params))
+    return len(f"{request.method.upper()} ") + target + len(" HTTP/1.1")
 
 
 def _describe(request: Request) -> str:

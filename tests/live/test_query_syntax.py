@@ -11,16 +11,16 @@ from __future__ import annotations
 import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
-from urllib.parse import urlencode
 
 import pytest
 
 from scixplorer import solr
+from scixplorer.client import Request, request_line_length
 from scixplorer.exceptions import UnsupportedQueryError
 from scixplorer.expr import NOTHING, Expr, days_ago
 from scixplorer.models.affiliation import Affiliation
 from scixplorer.models.document import Document
-from scixplorer.search import MAX_RELATED_VALUES, QUERY_PATH, plan
+from scixplorer.search import MAX_REQUEST_LINE, QUERY_PATH, plan
 
 from .harness import Live, Outcome, closed_set, compiled, month_of
 from .probes import ProbeResults
@@ -30,8 +30,6 @@ pytestmark = pytest.mark.live
 
 S = 'bibstem:"AJ" AND year:[2014 TO 2017]'
 
-#: Sizes of aff_id lists tried, largest first, until one is accepted.
-AFF_ID_SIZES = (MAX_RELATED_VALUES, 100)
 
 
 def partition(live: Live, whole: Expr, *parts: Expr) -> None:
@@ -276,31 +274,52 @@ def test_inline_bibcode_list_at_the_limit(live: Live, sample: Outcome) -> None:
     assert outcome.num_found == len(bibcodes), outcome.explain(f"expected {len(bibcodes)} records")
 
 
-def test_long_affiliation_id_list(live: Live, findings: Findings) -> None:
-    """An aff_id:(...) list of search.MAX_RELATED_VALUES (1000) ids fits in one GET request.
+def test_longest_request_line(live: Live, findings: Findings) -> None:
+    """A search with a request line of search.MAX_REQUEST_LINE (4094) bytes is answered, and a longer one is not.
 
-    Built as Document.affiliation.id.in_(<1000 Affiliation ids>), sent with
-    rows=0. If it is rejected, a list of 100 is tried, to tell a length
-    limit from a rejection of the field. Depends on it: search.MAX_RELATED_VALUES.
+    The longest Document.affiliation.id.in_(<n Affiliation ids>) the planner
+    accepts is sent with rows=0; then the same list with one more id, which
+    the planner refuses, is sent as built by hand. Depends on it:
+    search.MAX_REQUEST_LINE (if the longer one is answered, it could be raised).
     """
     ids = sorted(affiliation.id for affiliation in Affiliation.select() if affiliation.id)
-    tried: list[tuple[int, Outcome]] = []
-    for size in AFF_ID_SIZES:
-        outcome = live.count(Document.affiliation.id.in_(ids[:size]))
-        tried.append((size, outcome))
-        if outcome.ok:
-            break
-    lines = [
-        f"{size:5} ids, query string of {len(urlencode(outcome.request.params or {})) if outcome.request else 0:6} "
-        f"characters: {'accepted' if outcome.ok else outcome.error}"
-        for size, outcome in tried
-    ]
-    findings.add("long aff_id lists", "\n".join(lines))
-    size, outcome = tried[0]
-    assert outcome.ok, (
-        f"a list of {size} aff_id values was rejected, so search.MAX_RELATED_VALUES is too high:\n  "
-        + "\n  ".join(lines)
+
+    def line(request: Request) -> int:
+        return request_line_length(request, live.client.config.api_url)
+
+    size, above = 1, len(ids)  # the planner accepts ids[:size] and refuses ids[:above]
+    assert fits(Document.affiliation.id.in_(ids[:size])) and not fits(Document.affiliation.id.in_(ids[:above]))
+    while above - size > 1:
+        middle = (size + above) // 2
+        if fits(Document.affiliation.id.in_(ids[:middle])):
+            size = middle
+        else:
+            above = middle
+    longest = live.count(Document.affiliation.id.in_(ids[:size]))
+    assert longest.request is not None and line(longest.request) <= MAX_REQUEST_LINE
+    q = "aff_id:(" + " OR ".join(f'"{i}"' for i in ids[: size + 1]) + ")"
+    params = {**(longest.request.params or {}), "q": q}
+    longer = live.send(Request("GET", QUERY_PATH, params=params), q)
+    assert longer.request is not None and line(longer.request) > MAX_REQUEST_LINE
+    findings.add(
+        "longest request line",
+        "\n".join(
+            f"{count:5} aff_id values, request line of {line(outcome.request) if outcome.request else 0:5} bytes: "
+            f"{'accepted' if outcome.ok else outcome.error}"
+            for count, outcome in ((size, longest), (size + 1, longer))
+        ),
     )
+    longest.require(f"a request line within search.MAX_REQUEST_LINE ({MAX_REQUEST_LINE} bytes) was rejected")
+    assert not longer.ok, longer.explain("a longer request line was answered: MAX_REQUEST_LINE could be higher")
+
+
+def fits(expr: Expr) -> bool:
+    """Whether the planner accepts a search for ``expr`` (its count fits in one request line)."""
+    try:
+        plan(Document.select().where(expr))
+    except UnsupportedQueryError:
+        return False
+    return True
 
 
 def test_single_token_wildcard(live: Live) -> None:

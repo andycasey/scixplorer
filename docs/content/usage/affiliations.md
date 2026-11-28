@@ -133,12 +133,13 @@ search.to_solr(one)
 
 The same conditions written separately mean "some affiliation is in Australia, and some affiliation is a
 physics department anywhere". They match a paper with an Australian astronomer and a co-author in a German
-physics department, and send two long lists instead of four identifiers:
+physics department. They also need two long lists instead of four identifiers, 324 in all, which is more
+than [one request can carry]({{< ref "usage/errors-and-limits#related-values" >}}):
 
+<!-- docs-test: raises UnsupportedQueryError -->
 ```python
 separate = (Document.affiliation.country_code == "AU") & (Document.affiliation.abbreviation == "Dep Phy")
-search.to_solr(separate).count(" OR ") + 2
-# -> 324
+search.to_solr(separate)
 ```
 
 `Document.affiliation` matches if *any* author has a matching affiliation. To tie an affiliation to
@@ -155,9 +156,9 @@ Other ways to search affiliations, which the client passes to SciX as they are:
 
 ## Limits
 
-- One condition may match at most 1000 affiliations, because their identifiers must fit in one search
-  request. A larger match raises `UnsupportedQueryError` when the search is planned; narrow the condition.
-  For example, `country_code == "US"` matches 1773 institutions and is refused. See
+- The identifiers of the affiliations that match one condition must fit in one search request, which
+  holds about 250 of them. A larger match raises `UnsupportedQueryError` when the search is planned; narrow
+  the condition. For example, `country_code == "US"` matches 1773 institutions and is refused. See
   [Errors and limits]({{< ref "usage/errors-and-limits#related-values" >}}).
 - The curated data is incomplete. Many affiliation strings in SciX have no curated identifier (`-` in
   `aff_id`), and some institutions have no country. A search by affiliation finds only documents whose

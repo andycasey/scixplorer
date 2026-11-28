@@ -12,6 +12,8 @@ from search_fakes import FakeSearch, make_docs
 
 import scixplorer.data as data
 import scixplorer.search
+from scixplorer import _config
+from scixplorer.client import request_line_length
 from scixplorer.exceptions import DataNotAvailable, LazyLoadWarning, UnsupportedQueryError
 from scixplorer.expr import Expr
 from scixplorer.fields import IntegerField, StringField, TextField
@@ -111,8 +113,11 @@ def test_resolution_notes(vocabularies: Path) -> None:
 
 
 def test_too_many_related_ids(vocabularies: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(scixplorer.search, "MAX_RELATED_VALUES", 3)
-    message = "4 PlanetaryFeature rows matched .* at most 3 planetary_feature_id"
+    """Ids of a vocabulary are limited as every search is: by the length of the request line."""
+    titan = plan(Document.select().where(Document.planetary_features.target == "Titan"))
+    line = request_line_length(titan.request(0, 0, fl=("bibcode",)), _config.config.api_url)
+    monkeypatch.setattr(scixplorer.search, "MAX_REQUEST_LINE", line)
+    message = "does not fit in one request.*4 PlanetaryFeature row.* matched as planetary_feature_id in 4 value"
     with pytest.raises(UnsupportedQueryError, match=message):
         to_solr(Document.planetary_features.target == "Mars")
     assert to_solr(Document.planetary_features.target == "Titan") == "planetary_feature_id:6981"

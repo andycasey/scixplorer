@@ -130,7 +130,7 @@ in a file of your own.
 - SciX assigns thesaurus concepts mostly to recent papers from the journals that use the thesaurus. A
   paper without a concept is not found; add a text search with `|`, such as
   `topic | (Document.abs == "hot Jupiters")`, to widen the net.
-- One condition may name at most 1000 concepts; see
+- The concepts one condition names must fit in one request, which holds a few hundred; see
   [Vocabularies]({{< ref "usage/vocabularies#limits" >}}).
 - `docs(library/<id>)` is not yet confirmed against the live API; see
   [Libraries]({{< ref "usage/libraries#search-within-a-library" >}}) for the setting that fetches the

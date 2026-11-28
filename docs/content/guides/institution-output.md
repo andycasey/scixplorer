@@ -123,7 +123,7 @@ query as a string, and work out journal titles, parent institutions and countrie
 
 - Only curated affiliations count. A paper whose authors' institutions SciX has not identified is missed
   by both searches; `Document.aff == "Caltech"` searches the affiliations as the papers wrote them.
-- One condition may name at most 1000 institutions; see
+- The institutions one condition names must fit in one request, which holds about 250; see
   [Affiliations]({{< ref "usage/affiliations#limits" >}}). A university with its departments is far below
   that, but every institution of a large country is not.
 - "Led" here means the first author. For fields that list authors alphabetically, it means little.

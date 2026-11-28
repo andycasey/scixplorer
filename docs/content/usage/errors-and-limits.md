@@ -96,11 +96,14 @@ at once. `config.timeout` (30 seconds by default) limits each attempt.
 
 ## Limits on what a search can contain
 
-### Related values
+### The length of a search {#related-values}
 
-A condition through a journal, an affiliation or a vocabulary is resolved in Python to a list of
-identifiers, which is sent in the query. At most 1000 identifiers fit in one search request, so a condition
-that matches more raises `UnsupportedQueryError` when the search is planned:
+SciX reads a search only if its request line (the query, the field list and the sort, as they are written
+in the URL) is at most 4094 bytes. A search that needs more raises `UnsupportedQueryError` when it is
+planned, before any request is made.
+
+The usual cause is a condition through a journal, an affiliation or a vocabulary. It is resolved in Python
+to a list of identifiers, which is sent in the query, and about 250 `aff_id` values fill a request line:
 
 <!-- docs-test: raises UnsupportedQueryError -->
 ```python
@@ -113,11 +116,15 @@ query.count()
 ```
 
 ```text
-UnsupportedQueryError: Document.affiliation: 1773 Affiliation rows matched country_code:"US", but at most
-1000 aff_id values fit in one search request. Narrow the Affiliation condition.
+UnsupportedQueryError: This search does not fit in one request: its request line would be 28462 bytes, and
+SciX reads at most 4094 (the query is 21281 characters long, the field list 7). Narrow the condition on the
+related model (Document.affiliation: 1773 Affiliation row(s) matched country_code:"US"; matched as aff_id
+in 1773 value(s)).
 ```
 
-Narrow the condition, or split the search into several.
+Narrow the condition, or split the search into several. The field list is part of the request line, so a
+search that can be counted may still be too long to fetch with every field: select only the fields you
+need (`Document.select(Document.bibcode, Document.title)`).
 
 ### Large sets of bibcodes
 

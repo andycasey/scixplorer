@@ -8,7 +8,9 @@ from typing import Any
 import pytest
 from search_fakes import bibcodes
 
+import scixplorer.search
 from scixplorer import _config
+from scixplorer.client import request_line_length
 from scixplorer.exceptions import NotLocallyEvaluable, QueryError, UnsupportedQueryError
 from scixplorer.expr import EVERYTHING, Expr, SolrLiteral
 from scixplorer.fields import StringField
@@ -18,7 +20,7 @@ from scixplorer.models.document import Document
 from scixplorer.models.journal import Journal
 from scixplorer.models.library import Library
 from scixplorer.query import Query
-from scixplorer.search import MAX_RELATED_VALUES, SearchBackend, SearchPlan, plan, to_solr
+from scixplorer.search import MAX_REQUEST_LINE, SearchBackend, SearchPlan, plan, to_solr
 
 
 def q(expr: Expr) -> str:
@@ -95,7 +97,7 @@ def test_no_filter_matches_everything() -> None:
 
 
 def test_plan_is_deterministic_and_frozen() -> None:
-    query = Document.select().where(Document.journal.title.contains("astro") & (Document.year == 2020))
+    query = Document.select().where(Document.journal.title.contains("gravitation") & (Document.year == 2020))
     first, second = plan(query), plan(query)
     assert first == second
     with pytest.raises(AttributeError):
@@ -182,7 +184,7 @@ def test_resolution_notes_name_the_relation_and_counts() -> None:
 
 def test_affiliation_country() -> None:
     ids = affiliation_ids(Affiliation.country == "Australia")
-    assert 1 < len(ids) <= MAX_RELATED_VALUES
+    assert len(ids) > 1
     assert q(Document.affiliation.country == "Australia") == any_of("aff_id", ids)
     assert q(Affiliation.country == "Australia") == any_of("aff_id", ids)
 
@@ -194,18 +196,47 @@ def test_affiliation_abbreviation_and_object() -> None:
 
 
 def test_too_many_related_keys() -> None:
+    """A relation resolved to more values than one request line can carry is refused, saying which."""
     [(country, n)] = Counter(a.country for a in Affiliation.select() if a.country).most_common(1)
-    assert n == len(affiliation_ids(Affiliation.country == country)) > MAX_RELATED_VALUES
-    with pytest.raises(UnsupportedQueryError, match=f"{n} Affiliation rows matched") as info:
+    assert n == len(affiliation_ids(Affiliation.country == country))
+    with pytest.raises(UnsupportedQueryError, match="does not fit in one request") as info:
         plan_of(Document.affiliation.country == country)
-    assert "Narrow" in str(info.value)
+    message = str(info.value)
+    assert f"at most {MAX_REQUEST_LINE}" in message and "Narrow the condition on the related model" in message
+    assert f"Document.affiliation: {n} Affiliation row(s) matched" in message
+    assert f"matched as aff_id in {n} value(s)" in message
 
 
-def test_related_key_limit_is_inclusive() -> None:
-    ids = [f"A{i:05d}" for i in range(MAX_RELATED_VALUES + 1)]
-    assert plan_of(Document.affiliation.in_(ids[:-1])).q.startswith("aff_id:(")
-    with pytest.raises(UnsupportedQueryError):
+def count_line(search: SearchPlan) -> int:
+    """The bytes in the request line of the shortest request of ``search``, the one ``count()`` sends."""
+    return request_line_length(search.request(0, 0, fl=("bibcode",)), _config.config.api_url)
+
+
+def test_request_line_limit_is_inclusive(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ADS reads a request line of MAX_REQUEST_LINE bytes and no more, whatever makes it long."""
+    ids = [f"A{i:05d}" for i in range(400)]
+    fits = plan_of(Document.affiliation.in_(ids[:200]))
+    assert fits.q.startswith("aff_id:(") and count_line(fits) < MAX_REQUEST_LINE
+    with pytest.raises(UnsupportedQueryError, match="does not fit in one request"):
         plan_of(Document.affiliation.in_(ids))
+    with pytest.raises(UnsupportedQueryError, match=r"Use fewer values or conditions\.$"):
+        plan_of(Document.raw("x" * MAX_REQUEST_LINE))
+    with pytest.raises(UnsupportedQueryError, match="does not fit in one request"):
+        plan_of(Document.affiliation.in_([f"A{i:05d}" for i in range(8000)]))  # longer than httpx builds a URL for
+
+    monkeypatch.setattr(scixplorer.search, "MAX_REQUEST_LINE", count_line(fits))
+    assert plan_of(Document.affiliation.in_(ids[:200])).q == fits.q
+    with pytest.raises(UnsupportedQueryError, match="does not fit in one request"):
+        plan_of(Document.affiliation.in_(ids[:201]))
+
+
+def test_a_search_that_only_fits_as_a_count_is_planned_and_refused_when_fetched(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The field list is in the request line too, so a count can fit where fetching every field does not."""
+    search = plan_of(Document.affiliation.in_([f"A{i:05d}" for i in range(100)]))
+    monkeypatch.setattr(scixplorer.search, "MAX_REQUEST_LINE", count_line(search))
+    assert search.request(0, 0, fl=("bibcode",)).params["rows"] == 0
+    with pytest.raises(UnsupportedQueryError, match="select fewer fields"):
+        search.request(0, 100)
 
 
 def test_related_predicate_that_cannot_be_evaluated_locally() -> None:

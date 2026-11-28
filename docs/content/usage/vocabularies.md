@@ -203,10 +203,10 @@ search, and is read as going through the relation.
 
 ## Limits
 
-At most 1000 concepts or features may match one condition, because their identifiers must fit in one
-search request; a larger match raises `UnsupportedQueryError`. The gazetteer is large: in the current
-export, Mars has 2064 named features, 1218 of them craters, so `target == "Mars"` on its own, or Martian
-craters as a whole, are refused. Narrow such a condition with a name, a feature type with fewer members, or
+The identifiers of the concepts or features that match one condition must fit in one search request,
+which holds a few hundred of them; a larger match raises `UnsupportedQueryError`. The gazetteer is large: in
+the current export, Mars has 2064 named features, 1218 of them craters, so `target == "Mars"` on its own, or
+Martian craters as a whole, are refused. Narrow such a condition with a name, a feature type with fewer members, or
 an approval year. See [Errors and limits]({{< ref "usage/errors-and-limits#related-values" >}}).
 
 ## Licences
