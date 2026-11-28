@@ -187,7 +187,7 @@ async def counts(years):
 
 
 asyncio.run(counts([2000, 2003, 2015]))
-# -> [1, 1, 1]
+# -> [466023, 572212, 1093053]
 ```
 
 </div>
