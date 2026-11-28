@@ -11,7 +11,9 @@ is parsed back into the client's own expression nodes and evaluated with
 
 The sample records are real papers, but their counts, affiliations, keywords,
 vocabulary assignments and the papers on which an ORCID iD appears are
-illustrative, not current SciX data.
+illustrative, not current SciX data. The one exception is counting a whole
+publication year: ``YEAR_TOTALS`` holds SciX's own totals, so that an example
+counting the papers of a year shows a number of the size a reader will see.
 
 ``UAT_JSON`` and ``PLANETARY_FEATURES_CSV`` are small extracts of the real
 vocabularies, so that the identifiers shown in the documentation are true:
@@ -749,6 +751,19 @@ def _json(status: int, body: Any, **headers: str) -> httpx.Response:
     return httpx.Response(status, json=body, headers=headers)
 
 
+#: How many records SciX holds for a publication year: the answer to a count (``rows=0``)
+#: of ``year:N`` alone, where the sample has only a record or two. A search that returns
+#: documents, or that has any other condition, is still answered from the sample.
+YEAR_TOTALS = {2000: 466023, 2003: 572212, 2015: 1093053}
+
+
+def _year_total(expr: Expr) -> int | None:
+    """SciX's total for the year, if ``expr`` is one of the ``YEAR_TOTALS`` years and nothing else."""
+    if isinstance(expr, Match) and expr.field is _BY_SOLR_NAME["year"]:
+        return YEAR_TOTALS.get(expr.value)
+    return None
+
+
 class DocsAPI:
     """The offline API: an ``httpx.MockTransport`` handler holding the sample records and libraries.
 
@@ -829,7 +844,8 @@ class DocsAPI:
 
     def _search(self, request: httpx.Request, path: str) -> httpx.Response:
         params = request.url.params
-        rows = _select(_Parser(params["q"]).parse(), self.docs, self)
+        expr = _Parser(params["q"]).parse()
+        rows = _select(expr, self.docs, self)
         if path == "/search/bigquery":
             uploaded = set(request.content.decode().split("\n")[1:])
             rows = [row for row in rows if row["bibcode"] in uploaded]
@@ -837,7 +853,10 @@ class DocsAPI:
         start, count = int(params.get("start", 0)), int(params.get("rows", 10))
         fields = params.get("fl", "id").split(",")
         page = [{key: value for key, value in row.items() if key in fields} for row in rows[start : start + count]]
-        return _json(200, {"responseHeader": {"status": 0}, "response": {"numFound": len(rows), "start": start, "docs": page}})
+        found = len(rows)
+        if count == 0 and path == "/search/query" and "fq" not in params:
+            found = _year_total(expr) or found
+        return _json(200, {"responseHeader": {"status": 0}, "response": {"numFound": found, "start": start, "docs": page}})
 
     # Libraries.
 
