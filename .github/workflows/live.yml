@@ -1,7 +1,8 @@
 # Run the read-only live tests against the real SciX API, every night and on request.
 #
-# Each run sends about 60 to 100 requests with the token in the repository secret SCIX_API_TOKEN. The
-# tests that create, change and delete libraries (--live-write) do not run here.
+# Each run sends about 70 to 110 requests with the token in the repository secret SCIX_API_TOKEN. The
+# tests that read a public library use the one named by SCIX_LIVE_LIBRARY below. The tests that create,
+# change and delete libraries (--live-write) do not run here.
 name: Live tests
 
 on:
@@ -22,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SCIX_API_TOKEN: ${{ secrets.SCIX_API_TOKEN }}
+      # A public library, so its id is not a secret. The library tests only read it.
+      SCIX_LIVE_LIBRARY: jqWiU27iTyuNgy4dd5tnQg
     steps:
       - uses: actions/checkout@v7
 

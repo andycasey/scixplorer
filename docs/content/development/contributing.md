@@ -196,8 +196,8 @@ The coverage table is on the summary page of each run of `tests.yml`, and the li
 figure on the coverage badge in the README.
 
 The live tests do not run with the others, because they need the network and an API token. `live.yml`
-runs them with the token in the repository secret `SCIX_API_TOKEN`, and never with `--live-write`. To
-run them at another time, choose **Run workflow** on the workflow's page, or:
+runs them with the token in the repository secret `SCIX_API_TOKEN` and the public library named by
+`SCIX_LIVE_LIBRARY` in the workflow, and never with `--live-write`. To run them at another time, choose **Run workflow** on the workflow's page, or:
 
 ```shell
 gh workflow run live.yml
