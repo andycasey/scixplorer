@@ -80,7 +80,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("-s", "--sort", choices=tuple(SORTS), default=None, help="the order of the results (default: citations if the search names a year, else date)")
     parser.add_argument("-r", "--refereed", action="store_true", help="only refereed documents")
     parser.add_argument("-c", "--collection", metavar="NAME", help="only one collection, such as astronomy")
-    parser.add_argument("-q", "--query", action="store_true", help="send the words as a Solr query, without reading them")
+    parser.add_argument("-q", "--query", action="store_true", help="send the words as a Solr query, without reading them; whatever follows it is the query, not options")
     parser.add_argument("-x", "--explain", action="store_true", help="show how the words are read, and send nothing")
     parser.add_argument("-p", "--plain", action="store_true", help="print the results instead of browsing them")
     parser.add_argument("-o", "--open", action="store_true", help="open the first result in your web browser")
@@ -93,6 +93,34 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--read-only", action="store_true", help="with --mcp: leave out the tools that create, change or delete libraries")
     parser.add_argument("--version", action="version", version=f"scix {__version__}")
     return parser
+
+
+def _split(parser: argparse.ArgumentParser, argv: Sequence[str]) -> tuple[list[str], list[str]]:
+    """``argv`` up to and including ``--query``, and the words after it.
+
+    Those words are the query and never options, so that it can hold
+    ``-title:gaia``; there are none if ``argv`` has no ``--query``. A ``--``
+    straight after ``--query`` is not one of them.
+    """
+    options = parser._option_string_actions
+    flags = {name[1] for name, action in options.items() if len(name) == 2 and action.nargs == 0}
+    for index, argument in enumerate(argv):
+        if argument == "--":
+            break
+        found, value = False, ""
+        before: list[str] = []
+        if argument.startswith("--"):
+            name, _, value = argument.partition("=")
+            found = name == "--query" or [long for long in options if long.startswith(name)] == ["--query"]
+        elif argument.startswith("-"):
+            # -q, or the end of a run of options that take no value, such as -xq.
+            together, q, value = argument[1:].partition("q")
+            found = bool(q) and all(flag in flags for flag in together)
+            before = ["-" + together] if together else []
+        if found:
+            words = [*([value] if value else []), *argv[index + 1 :]]
+            return [*argv[:index], *before, "--query"], words[1:] if words[:1] == ["--"] else words
+    return list(argv), []
 
 
 def main(
@@ -113,7 +141,9 @@ def main(
     """
     stdin, stdout, stderr = stdin or sys.stdin, stdout or sys.stdout, stderr or sys.stderr
     parser = _parser()
-    args = parser.parse_intermixed_args(argv)
+    arguments, query = _split(parser, sys.argv[1:] if argv is None else argv)
+    args = parser.parse_intermixed_args(arguments)
+    args.words += query
     try:
         return _run(args, parser, client, stdin, stdout, stderr)
     except KeyboardInterrupt:
@@ -253,6 +283,8 @@ def _print(
     found = session.find(interpretation, sort, limit=1 if args.open and not args.format else args.limit)
     if found.widened:
         print(style.warn(f"Nothing matched, so searched for: {found.interpretation}"), file=heading)
+    if interpretation.hint and (found.widened or not found.total):
+        print(style.dim(f"Hint: {interpretation.hint}."), file=heading)
     if not found.total:
         print("No documents.", file=heading)
         return 1

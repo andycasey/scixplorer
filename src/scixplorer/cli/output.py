@@ -292,5 +292,7 @@ def explanation(interpretation: Interpretation, q: str, sort: str, style: Style)
         lines.append("")
     lines.append(f"{style.dim('query')}  {q}")
     lines.append(f"{style.dim('sort ')}  {SORTS[sort][2]}")
+    if interpretation.hint:
+        lines.append(style.dim(f"hint   {interpretation.hint}"))
     lines.extend(style.warn(note) for note in interpretation.notes)
     return lines

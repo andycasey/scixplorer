@@ -159,14 +159,31 @@ def test_a_search_that_finds_nothing_is_widened() -> None:
     status, out, _, _ = run("Hubble", "tension", api=api)
     assert status == 0
     assert api.queries == [
-        'author:"Hubble" AND (author:"tension" OR abs:"tension")',
-        '(author:"Hubble" OR abs:"Hubble") AND (author:"tension" OR abs:"tension")',
+        'author:"Hubble" AND abs:"tension"',
+        '(author:"Hubble" OR abs:"Hubble") AND abs:"tension"',
     ]
-    assert out.splitlines()[:3] == [
-        "author Hubble · author or text tension",
-        "Nothing matched, so searched for: author or text Hubble · author or text tension",
+    assert out.splitlines()[:4] == [
+        "author Hubble · text tension",
+        "Nothing matched, so searched for: author or text Hubble · text tension",
+        "Hint: Hubble is read as an author; type hubble to search the text instead.",
         "3 documents, newest first",
     ]
+
+
+def test_a_word_read_as_an_author_by_its_capital_alone_gets_a_hint() -> None:
+    # Where the reading is explained, always; with the results, only when it found nothing.
+    _, out, _, _ = run("--explain", "The", "Cannon")
+    assert out.splitlines()[-1] == "hint   The and Cannon are read as authors; type them in lower case to search the text instead"
+    _, out, _, _ = run("--explain", "van", "der", "Marel", "2002")
+    assert out.splitlines()[-1] == "hint   van der Marel is read as an author; type van der marel to search the text instead"
+    for words in (["the", "cannon"], ["Casey,", "A."], ["^Casey"], ["A.", "R.", "Casey"], ["author:Casey"], ['"The Cannon"']):
+        _, out, _, _ = run("--explain", *words)
+        assert "hint" not in out, words
+    _, out, _, _ = run("Casey", "2019")
+    assert "Hint" not in out
+    status, out, _, _ = run("Casey", "2019", api=FakeAPI([]))
+    assert status == 1
+    assert out.splitlines()[-2:] == ["Hint: Casey is read as an author; type casey to search the text instead.", "No documents."]
 
 
 def test_refereed_and_collection() -> None:
@@ -182,6 +199,35 @@ def test_query_sends_the_words_as_solr() -> None:
     _, out, _, api = run("-q", "author:Casey", "year:2005")
     assert api.params()["q"] == "author:Casey year:2005"
     assert out.splitlines()[0] == "query author:Casey year:2005"
+
+
+@pytest.mark.parametrize(
+    "argv, q, rows",
+    [
+        (["-q", "author:Casey", "-title:gaia", "2019"], "author:Casey -title:gaia 2019", "10"),
+        (["-n", "5", "-q", "author:Casey", "-n", "50", "--json"], "author:Casey -n 50 --json", "5"),
+        (["-n", "5", "--query", "-title:gaia"], "-title:gaia", "5"),
+        (["-n", "5", "--que", "-title:gaia", "-q"], "-title:gaia -q", "5"),
+        (["--query=-title:gaia", "Casey"], "-title:gaia Casey", "10"),
+        (["-pq", "-title:gaia", "--", "-n"], "-title:gaia -- -n", "10"),
+        (["-qauthor:Casey", "-title:gaia"], "author:Casey -title:gaia", "10"),
+        (["-q", "--", "-title:gaia", "--"], "-title:gaia --", "10"),
+        (["author:Casey", "-n", "5", "-q", "-title:gaia"], "author:Casey -title:gaia", "5"),
+    ],
+)
+def test_whatever_follows_query_is_the_query(argv: list[str], q: str, rows: str) -> None:
+    status, _, _, api = run(*argv)
+    assert status == 0
+    assert api.params()["q"] == q and api.params()["rows"] == rows
+
+
+def test_an_option_that_only_looks_like_query_is_not_one() -> None:
+    with pytest.raises(SystemExit):
+        run("Casey", "-title:quasar")
+    with pytest.raises(SystemExit):
+        run("Casey", "-nq")
+    status, _, err, api = run("-q")
+    assert status == 2 and "say what to search for" in err and not api.requests
 
 
 def test_open_shows_the_first_result_in_the_web_browser(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -259,6 +305,7 @@ def test_refresh_data(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_the_scix_script_is_declared() -> None:
     lines = (ROOT / "pyproject.toml").read_text("utf-8").splitlines()
     assert lines[lines.index("[project.scripts]") + 1] == 'scix = "scixplorer.cli:main"'
+    assert lines[lines.index("[project.scripts]") + 2] == 'scix-missing = "scixplorer.cli.missing:main"'
 
 
 def test_python_m_scixplorer_runs_the_command() -> None:

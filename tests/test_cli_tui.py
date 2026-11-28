@@ -13,9 +13,9 @@ import pytest
 
 from scixplorer import data
 from scixplorer.cli import interpret, main
-from scixplorer.cli.output import Style
+from scixplorer.cli.output import Style, width_of
 from scixplorer.cli.session import Session
-from scixplorer.cli.tui import Browser, copy_to_clipboard, decode_key, decode_keys, run
+from scixplorer.cli.tui import Browser, copy_to_clipboard, decode_key, decode_keys, frame, run
 
 from cli_fakes import FakeAPI, documents, install_thesaurus
 
@@ -73,6 +73,9 @@ def desk(query: str = "Casey 2019", n: int = 3, **options: object) -> Desk:
         (b"\x1b", "esc"), (b"\x1b[99~", ""), (b"\r", "enter"), (b"\n", "enter"), (b"\x7f", "backspace"),
         (b"\t", "tab"), (b"\x03", "ctrl-c"), (b"\x15", "ctrl-u"), (b"\x17", "ctrl-w"), (b"q", "q"), (b" ", " "),
         ("é".encode(), "é"), (b"pasted words", "pasted words"), (b"\x00", ""), (b"", ""),
+        (b"\x1b[3~", "delete"), (b"\x01", "home"), (b"\x05", "end"), (b"\x0b", "ctrl-k"),
+        (b"\x1bb", "word-left"), (b"\x1b[1;3D", "word-left"), (b"\x1b[1;5D", "word-left"),
+        (b"\x1bf", "word-right"), (b"\x1b[1;3C", "word-right"), (b"\x1b[1;5C", "word-right"),
     ],
 )  # fmt: skip
 def test_decode_key(data: bytes, key: str) -> None:
@@ -301,6 +304,70 @@ def test_slash_edits_the_search() -> None:
     assert made.browser.mode == "prompt"  # nothing typed: keep asking
 
 
+def test_the_cursor_moves_within_the_search() -> None:
+    made = desk(styled=True)
+    made.keys("/")
+    assert made.screen()[-1] == " search: Casey 2019\x1b[7m \x1b[0m"
+    made.keys("left", "left", "left", "left", "left")
+    assert made.screen()[-1] == " search: Casey\x1b[7m \x1b[0m2019"
+    made.keys(" et al.")
+    assert made.screen()[-1] == " search: Casey et al.\x1b[7m \x1b[0m2019"
+    made.keys("left", "backspace", "delete", "delete", "x")
+    assert made.screen()[-1] == " search: Casey et ax\x1b[7m2\x1b[0m019"
+    made.keys("home", "left", "backspace", "delete", "K")
+    assert made.screen()[-1] == " search: K\x1b[7ma\x1b[0msey et ax2019"
+    made.keys("end", "right", "delete", "!")
+    assert made.screen()[-1] == " search: Kasey et ax2019!\x1b[7m \x1b[0m"
+    made.keys("/")  # typed, as any other character is
+    assert made.browser.buffer == "Kasey et ax2019!/"
+
+
+def test_the_cursor_moves_and_deletes_by_words() -> None:
+    made = Desk()
+    made.browser.buffer = "Casey  et al.  2019"
+    made.keys("word-left", "word-left")
+    assert made.browser.cursor == 10
+    made.keys("word-left", "word-left", "word-left", "word-right")
+    assert made.browser.cursor == 5
+    made.keys("word-right", "word-right")
+    assert made.browser.cursor == 13
+    made.keys("ctrl-w")
+    assert made.browser.buffer == "Casey  et   2019" and made.browser.cursor == 10
+    made.keys("ctrl-k")
+    assert made.browser.buffer == "Casey  et " and made.browser.cursor is None
+    made.keys("word-right", "left", "left", "left", "ctrl-u", "ctrl-u")
+    assert made.browser.buffer == "et " and made.browser.cursor == 0
+    made.keys("ctrl-w", "word-left", "end", "ctrl-w", "ctrl-w")
+    assert made.browser.buffer == ""
+
+
+def test_slash_puts_the_cursor_at_the_end_of_the_search() -> None:
+    made = desk()
+    made.keys("/", "home", "esc", "/", "!")
+    assert made.browser.buffer == "Casey 2019!"
+
+
+def test_a_search_too_long_to_show_keeps_the_cursor_in_sight() -> None:
+    made = Desk()
+    made.browser.buffer = "0123456789" * 3
+    assert made.screen(width=24)[-1] == " search: …7890123456789 "
+    made.keys("left")
+    assert made.screen(width=24)[-1] == " search: …67890123456789"
+    made.keys("home")
+    assert made.screen(width=24)[-1] == " search: 01234567890123…"
+    made.keys("right", "right")
+    assert made.screen(width=24)[-1] == " search: 01234567890123…"
+    made.keys("word-right", "left", "left", "left", "left", "left", "left")
+    assert made.browser.cursor == 24 and made.screen(width=24)[-1] == " search: …4567890123456…"
+    made.browser.buffer, made.browser.cursor = "日本語" * 6, 9
+    assert made.screen(width=24)[-1] == " search: …語日本語日本…"
+    made.keys("end", "left")
+    assert made.screen(width=24)[-1] == " search: …語日本語日本語"
+    for width in range(20, 40):
+        for made.browser.cursor in range(18):
+            assert width_of(made.screen(width=width)[-1]) <= width
+
+
 def test_help_shows_how_the_search_was_read() -> None:
     made = desk("Casey et al. 2019 exoplanets")
     made.keys("?")
@@ -353,8 +420,11 @@ def test_quitting() -> None:
 def test_no_documents() -> None:
     made = desk(n=0)
     lines = made.screen()
-    assert lines[0].endswith("0/0 ") and lines[-1] == " No documents."
+    assert lines[0].endswith("0/0 ")
+    assert lines[-1] == " No documents. Casey is read as an author; type casey to search the text instead."
     assert made.keys("down", "enter", "o", "c", "b", "y", " ", "s") and made.opened == []
+    made = desk("Casey, A. 2019", n=0)
+    assert made.screen()[-1] == " No documents."
 
 
 def test_a_search_that_finds_nothing_is_widened_and_says_so() -> None:
@@ -371,6 +441,12 @@ def test_a_search_that_finds_nothing_is_widened_and_says_so() -> None:
     assert made.browser.search("Hubble")
     lines = made.screen()
     assert lines[0].startswith(" author or text Hubble") and lines[1] == " newest first · nothing for: author Hubble"
+    # Why it found nothing at first is said until the next key, and whenever the reading is shown.
+    assert lines[-1] == " Hubble is read as an author; type hubble to search the text instead."
+    made.keys("?")
+    assert "   hint: Hubble is read as an author; type hubble to search the text instead" in made.screen()
+    made.keys("x")
+    assert made.screen()[-1].startswith(" ↑↓ move")
 
 
 def test_an_error_is_shown_and_the_results_stay() -> None:
@@ -453,6 +529,17 @@ def test_run_draws_on_a_terminal_and_restores_it() -> None:
     assert text.startswith("\x1b[?1049h\x1b[?25l") and text.endswith("\x1b[?25h\x1b[?1049l")
     assert "Searching: author Casey · year 2019" in text and "Paper 1 about 2 things" in text
     assert made.browser.view.selected == 1
+
+
+def test_a_line_that_fills_the_row_is_not_erased_after() -> None:
+    # Erasing to the end of the row after writing its last column takes that character with it.
+    assert frame(["ab", "abcd", "\x1b[7mabcd\x1b[0m", "日本", ""], 4) == (
+        "\x1b[Hab\x1b[K\r\nabcd\r\n\x1b[7mabcd\x1b[0m\r\n日本\r\n\x1b[K"
+    )
+    made = desk(n=1, styled=True)
+    made.browser.view.documents[0]._data["citation_count"] = 17727
+    row = made.screen(width=80)[2]
+    assert row.endswith("  17727\x1b[0m") and f"{row}\r\n" in frame(made.screen(width=80), 80)
 
 
 def test_run_goes_to_the_prompt_when_the_first_search_fails() -> None:

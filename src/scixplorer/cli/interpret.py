@@ -21,9 +21,9 @@ The rules, in the order they are tried on each word:
 6. ``Surname, Initials`` or ``Initials Surname``: an author.
 7. The longest run of words that names a UAT concept.
 8. A capitalised word: an author's surname.
-9. Anything else: a word to find in the title, abstract and keywords. A word
-   in lower case that is not in the thesaurus may also be an author's surname,
-   so it matches either.
+9. Anything else: a word to find in the title, abstract and keywords. Only a
+   capital letter (or ``author:``, or ``^``) makes a bare word an author, and
+   no word is left out: ``the`` is sent as it was typed.
 
 A search that already looks like Solr syntax (``AND``, ``[2000 TO 2010]``) is
 sent as it is.
@@ -52,7 +52,7 @@ __all__ = ["Interpretation", "Reading", "interpret"]
 #: The earliest year a four-digit number is read as.
 FIRST_YEAR = 1500
 
-#: Words that say nothing about what to search for.
+#: Words too common to be a concept by themselves.
 STOPWORDS = frozenset(
     "a an and by et for from in of on or the to with".split()
 )
@@ -168,6 +168,21 @@ class Interpretation:
         if not any(reading.loose is not None for reading in self.readings):
             return None
         return replace(self, readings=tuple(_loosened(reading) for reading in self.readings))
+
+    @property
+    def hint(self) -> str | None:
+        """How to say the search otherwise, if a word was read by its capital letter alone; else ``None``.
+
+        A capitalised word is an author's surname and nothing else, which is
+        not what ``The Cannon`` means; in lower case it is a word of the
+        text, and the hint says so.
+        """
+        names = [reading.source for reading in self.readings if reading.kind == "author" and reading.loose is not None]
+        if not names:
+            return None
+        if len(names) == 1:
+            return f"{names[0]} is read as an author; type {names[0].lower()} to search the text instead"
+        return f"{', '.join(names[:-1])} and {names[-1]} are read as authors; type them in lower case to search the text instead"
 
     def __str__(self) -> str:
         return " · ".join(str(reading) for reading in self.readings)
@@ -488,10 +503,10 @@ class _Parser:
                     position = following
                     break
         if not self.readings and self.tokens:
-            # Nothing but words like "the": search for them after all.
+            # Nothing was read (a lone "^"): search for what was typed.
             text = " ".join(token.text for token in self.tokens)
             self._add("text", text, f'"{text}"', Document.abs == text)
-        if self.thesaurus is None and any(reading.kind in ("text", "author or text") for reading in self.readings):
+        if self.thesaurus is None and any(reading.kind == "text" for reading in self.readings):
             self.notes.append(
                 "The Unified Astronomy Thesaurus is not downloaded, so topics are searched as words; "
                 "run `scix --refresh-data` once to have them recognised as concepts."
@@ -877,13 +892,12 @@ class _Parser:
 
     def _word(self, position: int) -> int:
         text = self.tokens[position].text
-        if text.lower() in STOPWORDS:
-            return position + 1
         if text.lower() == "refereed":
             self._add("property", text, "refereed", Document.property == "refereed")
             return position + 1
-        if text.isalpha() and text.islower() and len(text) > 1 and not self._is_topic_word(text):
-            self._add("author or text", text, text, _either(text))
+        if self.tokens[position].first and _is_name(text.capitalize()):
+            # "^casey": the caret says a first author, whatever the case of the name.
+            self._add("first author", self._source(position, position + 1), text, Document.first_author == text)
         else:
             self._add("text", text, text, Document.abs == text)
         return position + 1

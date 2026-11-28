@@ -81,7 +81,7 @@ def test_a_journal_is_followed_by_its_volume_and_page(thesaurus: None) -> None:
         ("A Casey", 'author:"Casey, A"'),
         ("Casey Schlaufman 2015", 'author:"Casey" AND author:"Schlaufman" AND year:2015'),
         ("Casey & Schlaufman 2015", 'author:"Casey" AND author:"Schlaufman" AND year:2015'),
-        ("Casey and Schlaufman 2015", 'author:"Casey" AND author:"Schlaufman" AND year:2015'),
+        ("Casey and Schlaufman 2015", 'author:"Casey" AND abs:"and" AND author:"Schlaufman" AND year:2015'),
         ("Casey, Schlaufman, K. C.", 'author:"Casey" AND author:"Schlaufman, K. C."'),
         ("van der Marel 2002", 'author:"van der Marel" AND year:2002'),
         ("O'Brien", '''author:"O'Brien"'''),
@@ -91,6 +91,8 @@ def test_a_journal_is_followed_by_its_volume_and_page(thesaurus: None) -> None:
         ("Casey, A. R. et al 2019", 'first_author:"Casey, A. R." AND year:2019'),
         ("Casey Ji et al 2019", 'first_author:"Casey" AND author:"Ji" AND year:2019'),
         ("^Casey 2019", 'first_author:"Casey" AND year:2019'),
+        ("^casey 2019", 'first_author:"casey" AND year:2019'),
+        ("^o'brien", 'first_author:"o\'brien"'),
         ("^Casey, A. 2019", 'first_author:"Casey, A." AND year:2019'),
         ('"Casey, A" 2019', 'author:"Casey, A" AND year:2019'),
         ('"^Casey, A" 2019', 'first_author:"Casey, A" AND year:2019'),
@@ -197,7 +199,7 @@ def test_journals(thesaurus: None, query: str, expected: str) -> None:
 def test_an_ordinary_word_is_not_a_journal(thesaurus: None) -> None:
     # "Icar" and "AJ" are abbreviations, but alone they are too like a name to be read as journals.
     assert solr("Icar") == 'author:"Icar"'
-    assert solr("nature of dark matter") == '(author:"nature" OR abs:"nature") AND uat_id:353'
+    assert solr("nature of dark matter") == 'abs:"nature" AND abs:"of" AND uat_id:353'
 
 
 def test_a_word_that_is_a_journal_and_a_concept_is_the_journal_only_before_a_volume(thesaurus: None) -> None:
@@ -253,7 +255,7 @@ def test_a_quoted_phrase_is_searched_as_words_even_if_it_names_a_concept(thesaur
 
 def test_without_the_thesaurus_topics_are_words_and_a_note_says_so() -> None:
     interpretation = interpret("exoplanets 2026", today=TODAY)
-    assert search.to_solr(interpretation.expr) == '(author:"exoplanets" OR abs:"exoplanets") AND year:2026'
+    assert search.to_solr(interpretation.expr) == 'abs:"exoplanets" AND year:2026'
     assert "scix --refresh-data" in interpretation.notes[0]
     assert interpret("Casey 2005", today=TODAY).notes == ()
     assert search.to_solr(interpret("uat:498").expr) == "uat_id:498"
@@ -262,16 +264,23 @@ def test_without_the_thesaurus_topics_are_words_and_a_note_says_so() -> None:
 # Words.
 
 
-def test_a_lower_case_word_outside_the_thesaurus_is_an_author_or_a_word(thesaurus: None) -> None:
-    assert read("casey 2005") == ("author or text casey · year 2005", '(author:"casey" OR abs:"casey") AND year:2005')
-    # A word the thesaurus uses is a topic, not a name.
+def test_a_lower_case_word_is_a_word_of_the_text_and_never_an_author(thesaurus: None) -> None:
+    # Only a capital letter makes a bare word an author, whether or not the thesaurus knows the word.
+    assert read("casey 2005") == ("text casey · year 2005", 'abs:"casey" AND year:2005')
+    assert read("Casey 2005") == ("author Casey · year 2005", 'author:"Casey" AND year:2005')
     assert read("young halos") == ("text young · text halos", 'abs:"young" AND abs:"halos"')
+    assert interpret("casey 2005", today=TODAY).relaxed() is None
     assert solr("DR3 SDSS H2O") == 'abs:"DR3" AND abs:"SDSS" AND abs:"H2O"'
 
 
-def test_stopwords_are_left_out_unless_they_are_all_there_is(thesaurus: None) -> None:
-    assert solr("objects of the planets") == 'abs:"objects" AND abs:"planets"'
-    assert solr("of the") == 'abs:"of the"'
+def test_no_word_is_left_out(thesaurus: None) -> None:
+    assert solr("objects of the planets") == 'abs:"objects" AND abs:"of" AND abs:"the" AND abs:"planets"'
+    assert read("the cannon") == ("text the · text cannon", 'abs:"the" AND abs:"cannon"')
+    assert solr("of the") == 'abs:"of" AND abs:"the"'
+    # But a word like "the" alone is no concept, though the thesaurus has "The Sun".
+    assert solr("the sun") == "uat_id:1693" and solr("the") == 'abs:"the"'
+    # With nothing read at all, what was typed is searched for.
+    assert solr('"^"') == 'abs:"^"'
 
 
 def test_refereed_is_a_property(thesaurus: None) -> None:
@@ -399,7 +408,7 @@ def test_relaxed_widens_a_surname_and_a_concept_to_words(thesaurus: None) -> Non
 def test_the_indexes_follow_the_data(thesaurus: None) -> None:
     assert solr("exoplanets") == "uat_id:498"
     data.clear("uat")
-    assert solr("exoplanets") == 'author:"exoplanets" OR abs:"exoplanets"'
+    assert solr("exoplanets") == 'abs:"exoplanets"'
     install_thesaurus()
     assert solr("exoplanets") == "uat_id:498"
 

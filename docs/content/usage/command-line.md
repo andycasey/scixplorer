@@ -181,6 +181,39 @@ others. `--open` opens the first result in your web browser.
 
 The exit status is 0 if documents were found, 1 if none matched, and 2 if the search could not be run.
 
+## What a manuscript does not cite
+
+`scix-missing` reads the references of a manuscript and finds the papers most like them that are not
+among them:
+
+```shell
+scix-missing paper.tex                          # the papers paper.tex cites
+scix-missing references.bib                     # every entry of a BibTeX file
+scix-missing paper.tex -n 20 --bibtex >> references.bib
+```
+
+```text
+paper.tex: 43 references in refs.bib (43 of its 63 entries are cited)
+1 with no DOI, arXiv number or bibcode: nodoi
+6 papers most like the 42 on SciX, and not among them
+
+1  Metallicities and Physical Conditions in Star-forming Galaxies at z ~ 1.0-1.5
+   Liu et al. · ApJ 678, 758 (2008) · 185 citations
+   2008ApJ...678..758L
+```
+
+Given a LaTeX file, it reads the BibTeX files the file names (`\bibliography{...}` or
+`\addbibresource{...}`) and uses the entries the text cites, following `\input` and `\include`;
+`--all` uses every entry. Without a BibTeX file it reads the `\bibitem` entries of the file itself,
+or of the `.bbl` file beside it. A reference is identified by its DOI, its arXiv number, or its bibcode
+(as a key, or in an `adsurl`); it says which references have none of these, and which SciX does not hold.
+
+The papers are found by the wording of titles and abstracts (SciX's
+[`similar` operator]({{< ref "usage/operators" >}})), so they are papers on the same subject, most alike
+first; errata are left out. This takes about twenty seconds however many references there are, and a
+bar shows the wait on a terminal. `-n`, `--format`, `--bibtex`, `--json` and `--bibcodes` mean what they
+do for `scix`.
+
 ## How fast it is
 
 `scix` starts in about a tenth of a second: reading a search, with the journal list and the thesaurus

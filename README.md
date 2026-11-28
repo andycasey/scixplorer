@@ -96,13 +96,44 @@ Installing `scixplorer` also installs the command `scix`, which reads plain word
 scix Kewley 2008           # an author and a year
 scix exoplanets 2026       # a Unified Astronomy Thesaurus concept and a year
 scix ApJ 608 119           # a journal, a volume and a page
-scix Kewley et al. 2019 ApJ --bibtex >> references.bib
 ```
 
-In a terminal the results open in a browser you move through with the keyboard: read abstracts, follow
-citations and references, open the full text, copy BibTeX. `scix --explain <words>` shows how a search
-is read without sending it. See
-[the documentation](https://andycasey.github.io/scixplorer/usage/command-line/).
+In a terminal the results open in a browser you drive from the keyboard, with the selected paper's
+abstract below the list:
+
+![The scix results browser, showing the search "Kewley 2019" with two papers marked](https://raw.githubusercontent.com/andycasey/scixplorer/main/docs/static/scix.svg)
+
+Everything is one key away:
+
+| Key | What it does |
+|---|---|
+| `↑` `↓`, `Enter` | move through the results; read the whole abstract |
+| `o`, `f` | open the paper's SciX page, or its full text, in your web browser |
+| `c`, `r` | search for the papers that cite it, or the papers it references; `←` returns to the search you came from |
+| `space` | mark a paper |
+| `b` | copy BibTeX to the clipboard: of the selected paper, or of every paper you marked |
+| `y` | copy the bibcode |
+| `s`, `/`, `?` | change the order; search again; show how the search was read |
+
+In a pipe, or with `--plain` or a format, the results are printed instead:
+
+```shell
+scix Kewley et al. 2019 ApJ --bibtex >> references.bib
+scix exoplanets 2026 -n 100 --bibcodes | sort
+```
+
+`scix --explain <words>` shows how a search is read without sending it, and `scix -q <query>` sends a
+Solr query exactly as you wrote it.
+
+A second command, `scix-missing`, reads the references of a manuscript (a LaTeX or BibTeX file) and finds
+the papers most like them that it does not cite:
+
+```shell
+scix-missing paper.tex
+scix-missing paper.tex --bibtex >> references.bib
+```
+
+See [the documentation](https://andycasey.github.io/scixplorer/usage/command-line/).
 
 ## For AI assistants
 

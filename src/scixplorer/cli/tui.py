@@ -32,6 +32,7 @@ from .output import (
     reference,
     short_authors,
     title_of,
+    width_of,
     wrap,
 )
 from .session import Session
@@ -55,15 +56,20 @@ y               copy the bibcode     s                 change the order
 _ESCAPES = {
     "[A": "up", "OA": "up", "[B": "down", "OB": "down", "[C": "right", "OC": "right", "[D": "left", "OD": "left",
     "[5~": "pgup", "[6~": "pgdn", "[H": "home", "OH": "home", "[1~": "home", "[F": "end", "OF": "end", "[4~": "end",
+    "[3~": "delete",
+    # Alt or Ctrl with an arrow, as terminals variously send them.
+    "b": "word-left", "[1;3D": "word-left", "[1;5D": "word-left",
+    "f": "word-right", "[1;3C": "word-right", "[1;5C": "word-right",
 }  # fmt: skip
 
 _CONTROLS = {
     "\r": "enter", "\n": "enter", "\x7f": "backspace", "\x08": "backspace", "\t": "tab",
     "\x03": "ctrl-c", "\x04": "ctrl-d", "\x15": "ctrl-u", "\x17": "ctrl-w",
+    "\x01": "home", "\x05": "end", "\x0b": "ctrl-k",
 }  # fmt: skip
 
 
-_ESCAPE = re.compile(r"\x1b(?:\[[0-9;?]*[ -/]*[@-~]|O[@-~])?")
+_ESCAPE = re.compile(r"\x1b(?:\[[0-9;?]*[ -/]*[@-~]|O[@-~]|[bf])?")
 
 
 def decode_keys(data: bytes) -> list[str]:
@@ -168,6 +174,8 @@ class Browser:
         self.views: list[_View] = []
         self.mode = "prompt"
         self.buffer = ""
+        #: Where in ``buffer`` the next character typed goes; ``None`` is its end.
+        self.cursor: int | None = None
         self.message = ""
         self.scroll = 0
         self.rows = 10
@@ -212,6 +220,9 @@ class Browser:
         self.views.append(view)
         self.mode, self.scroll = "list", 0
         self.message = "" if found.total else "No documents."
+        if interpretation.hint and (found.widened or not found.total):
+            # The words were not authors after all: say what made them so, until the next key.
+            self.message = f"{self.message} {interpretation.hint}.".lstrip()
         return True
 
     def _reload(self) -> None:
@@ -280,16 +291,33 @@ class Browser:
         elif key == "enter":
             if self.buffer.strip():
                 self.search(self.buffer)
-        elif key == "backspace":
-            self.buffer = self.buffer[:-1]
-        elif key == "ctrl-u":
-            self.buffer = ""
-        elif key == "ctrl-w":
-            self.buffer = self.buffer.rstrip().rpartition(" ")[0]
-            self.buffer += " " if self.buffer else ""
-        elif key and key not in _ESCAPES.values() and key not in _CONTROLS.values():
-            self.buffer += key
+        else:
+            self._edit(key)
         return True
+
+    def _edit(self, key: str) -> None:
+        """Change the search being typed, or move within it."""
+        text = self.buffer
+        at = len(text) if self.cursor is None else min(self.cursor, len(text))
+        # Where the word before the cursor starts, and where the word after it ends.
+        back = len(text[:at].rstrip()) and text[:at].rstrip().rfind(" ") + 1
+        ahead = len(text) - len(text[at:].lstrip())
+        ahead = text.find(" ", ahead) if " " in text[ahead:] else len(text)
+        moves = {"left": at - 1, "right": at + 1, "home": 0, "end": len(text), "word-left": back, "word-right": ahead}
+        cuts = {
+            "backspace": (at - 1, at), "delete": (at, at + 1), "ctrl-w": (back, at),
+            "ctrl-u": (0, at), "ctrl-k": (at, len(text)),
+        }  # fmt: skip
+        if key in moves:
+            at = max(0, min(moves[key], len(text)))
+        elif key in cuts:
+            start, end = cuts[key]
+            at = max(start, 0)
+            text = text[:at] + text[end:]
+        elif key and key not in _ESCAPES.values() and key not in _CONTROLS.values():
+            text, at = text[:at] + key + text[at:], at + len(key)
+        self.buffer = text
+        self.cursor = at if at < len(text) else None
 
     def _read_key(self, key: str) -> bool:
         if key in ("esc", "left", "h", "backspace", "enter"):
@@ -344,7 +372,7 @@ class Browser:
         document, view = self.document, self.view
         if key == "/":
             self.mode = "prompt"
-            self.buffer = view.interpretation.text if view is not None else ""
+            self.buffer, self.cursor = view.interpretation.text if view is not None else "", None
         elif key == "?":
             self.mode = "help"
         elif key == "s":
@@ -420,12 +448,28 @@ class Browser:
     def _footer(self, width: int) -> str:
         style = self.style
         if self.mode == "prompt":
-            return fit(" search: " + self.buffer, width - 1) + style.selected(" ")
+            return self._prompt(width)
         if self.message:
             return style.warn(fit(" " + self.message, width))
         if self.mode == "read":
             return style.dim(fit(" ↑↓ scroll   n p next, previous   ← back   o open   f full text   b BibTeX   c cited by   r references   q quit", width))
         return style.dim(fit(" " + _KEYS, width))
+
+    def _prompt(self, width: int) -> str:
+        """The search being typed, with the cursor on it; of a search too long to fit, the part around the cursor."""
+        label = " search: "
+        text = self.buffer
+        at = len(text) if self.cursor is None else min(self.cursor, len(text))
+        under = text[at : at + 1] or " "
+        room = max(width - len(label), 4)
+        # What comes before the cursor leaves a quarter of the room for what comes after it.
+        most = room - width_of(under) - min(width_of(text[at + 1 :]), room // 4)
+        first = at
+        while first > 0 and width_of(text[first - 1 : at]) + (1 if first > 1 else 0) <= most:
+            first -= 1
+        before = ("…" if first else "") + text[first:at]
+        after = fit(text[at + 1 :], room - width_of(before) - width_of(under))
+        return label + before + self.style.selected(under) + after
 
     def _row(self, document: Document, width: int, marked: bool) -> str:
         data = document._data
@@ -514,6 +558,9 @@ class Browser:
                 lines.append(style.dim(fit("   sent as: " + to_solr(self.session.query(view.interpretation, view.sort)), width)))
             except SciXError:
                 pass
+            hint = (view.widened_from or view.interpretation).hint
+            if hint:
+                lines.append(style.dim(fit(f"   hint: {hint}", width)))
             lines.extend(style.warn(line) for note in view.interpretation.notes for line in wrap(" " + note, width))
             lines.append("")
         lines.append(style.bold(fit(" Keys", width)))
@@ -524,6 +571,20 @@ class Browser:
 
 
 # The terminal.
+
+
+_STYLE = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def frame(lines: list[str], width: int) -> str:
+    """What to write to a terminal ``width`` columns wide to show ``lines`` from its top left corner.
+
+    What is left of each row is erased, unless the line fills the row: there
+    the cursor is still on the last column, and erasing from it would take the
+    line's last character too.
+    """
+    rows = [line if width_of(_STYLE.sub("", line)) >= width else line + "\x1b[K" for line in lines]
+    return "\x1b[H" + "\r\n".join(rows)
 
 
 def _read_keys(descriptor: int, timeout: float) -> list[str] | None:
@@ -570,8 +631,7 @@ def run(
     def draw() -> None:
         nonlocal size
         size = tuple(shutil.get_terminal_size())  # type: ignore[assignment]
-        lines = browser.render(*size)
-        stdout.write("\x1b[H" + "\x1b[K\r\n".join(lines) + "\x1b[K\x1b[J")
+        stdout.write(frame(browser.render(*size), size[0]))
         stdout.flush()
 
     try:

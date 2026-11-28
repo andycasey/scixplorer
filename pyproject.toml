@@ -24,6 +24,7 @@ mcp = ["mcp>=2"]
 
 [project.scripts]
 scix = "scixplorer.cli:main"
+scix-missing = "scixplorer.cli.missing:main"
 
 [project.urls]
 Documentation = "https://andycasey.github.io/scixplorer/"
