@@ -122,7 +122,7 @@ scix Kewley et al. 2019 ApJ --bibtex >> references.bib
 scix exoplanets 2026 -n 100 --bibcodes | sort
 ```
 
-`scix --explain <words>` shows how a search is read without sending it, and `scix -q <query>` sends a
+`scix --explain <words>` (or `scix -x <words>`) shows how a search is read without sending it, and `scix -q <query>` sends a
 Solr query exactly as you wrote it.
 
 A second command, `scix-missing`, reads the references of a manuscript (a LaTeX or BibTeX file) and finds
