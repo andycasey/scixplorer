@@ -67,16 +67,24 @@ Each word is tried against these rules in order, and the first that fits wins:
 
 A few more things it understands:
 
-- `Kewley et al. 2019` and `^Kewley 2019` mean Kewley is the first author.
+- `Kewley et al. 2019` and `^Kewley 2019` mean Kewley is the first author; so does `^kewley`.
 - A reference pasted from a paper is read piece by piece:
   `scix "Kewley, L. J., Nicholls, D. C., Sutherland, R. S. 2019, ARA&A, 57, 511"`.
 - `refereed` limits the search to refereed documents, as does `--refereed`.
 - A search that already looks like Solr syntax (`AND`, `OR`, `[2000 TO 2010]`, a wildcard) is sent as it
-  is. `--query` sends any words that way.
+  is. `--query` sends any words that way. Whatever follows `--query` is the query, even a word that
+  starts with a hyphen, so put the other options before it:
+  `scix -n 50 -q 'author:"Kewley, L"' -title:erratum`.
 
 If a search matches nothing, `scix` widens it once and tells you: a surname is also searched as a
 word, and a concept also as its words. So `scix Hubble tension` finds papers about the Hubble tension,
 not papers by Edwin Hubble.
+
+A capital letter is all that makes a bare word an author, so `scix The Cannon` asks for papers by The
+and by Cannon. When a word was read that way, `--explain` and the `?` key of the browser say so in a
+hint, as do the results when they had to be widened. In lower case a word is searched in the text, and
+as an author too if the thesaurus does not know it: `scix the cannon` finds papers that mention a
+cannon as well as papers by Cannon.
 
 {{< callout type="info" >}}
 Concepts are recognised once the thesaurus is downloaded, because it is
@@ -117,7 +125,7 @@ This is `scix "^Kewley, L" 2019`:
 | `space` | mark a document |
 | `b`, `y` | copy the BibTeX of the marked documents (or the selected one), or the bibcode, to the clipboard |
 | `s` | change the order: newest, most cited, most read, most relevant, oldest, by first author |
-| `/` | search again |
+| `/` | search again: edit the search (`←` `→`, `Home` `End`, `Delete`; `Alt` with an arrow moves by a word) and press `Enter` |
 | `?` | show how the search was read, and these keys |
 | `q` | quit |
 
@@ -163,7 +171,7 @@ others. `--open` opens the first result in your web browser.
 | `-s ORDER`, `--sort ORDER` | the order of the results |
 | `-r`, `--refereed` | only refereed documents |
 | `-c NAME`, `--collection NAME` | only one [collection]({{< ref "usage/collections" >}}), such as `astronomy` |
-| `-q`, `--query` | send the words as a Solr query, without reading them |
+| `-q`, `--query` | send the words as a Solr query, without reading them; whatever follows it is the query, not options |
 | `-x`, `--explain` | show how the words are read, and send nothing |
 | `-p`, `--plain` | print the results instead of browsing them |
 | `-o`, `--open` | open the first result in your web browser |
