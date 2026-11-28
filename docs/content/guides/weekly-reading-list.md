@@ -132,8 +132,5 @@ in a file of your own.
   `topic | (Document.abs == "hot Jupiters")`, to widen the net.
 - The concepts one condition names must fit in one request, which holds a few hundred; see
   [Vocabularies]({{< ref "usage/vocabularies#limits" >}}).
-- `docs(library/<id>)` is not yet confirmed against the live API; see
-  [Libraries]({{< ref "usage/libraries#search-within-a-library" >}}) for the setting that fetches the
-  library's bibcodes instead.
 - A preprint and its published version are two records at first, which SciX later merges. Leaving out
   preprints avoids reading a paper twice, at the cost of seeing it later.

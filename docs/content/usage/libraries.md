@@ -84,11 +84,10 @@ unread = (
 # -> ['2001ApJ...556..121K']
 ```
 
-{{< callout type="warning" >}}
-`docs(library/<id>)` is not yet confirmed against the live API. If it does not work, set
-`config.library_membership = "bibcodes"`: the client then fetches the library's bibcodes first and
-searches for them (with `/search/bigquery` for more than 50), which costs more requests.
-{{< /callout >}}
+The [live tests]({{< ref "development/live-tests" >}}) check `docs(library/<id>)` against the real API every
+night, with a public library. There is another way to search a library, which costs more requests: with
+`config.library_membership = "bibcodes"` the client fetches the library's bibcodes first and searches for
+them (with `/search/bigquery` for more than 50).
 
 ## Create a library
 

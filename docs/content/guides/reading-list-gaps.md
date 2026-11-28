@@ -124,8 +124,8 @@ your own, and write `references(docs(library/<id>)) -docs(library/<id>)` as a st
 
 ## Things to know
 
-- `docs(library/<id>)` is not yet confirmed against the live API. If it does not work, set
-  `config.library_membership = "bibcodes"` and the client fetches the library's bibcodes instead; see
+- This guide needs `docs(library/<id>)`, which is the default. With
+  `config.library_membership = "bibcodes"` the client fetches the library's bibcodes instead; see
   [Libraries]({{< ref "usage/libraries#search-within-a-library" >}}). More than 50 bibcodes cannot go
   inside an operator, so in that mode this guide works only for small libraries.
 - `useful` and `reviews` look only at the most relevant papers of the library, as SciX ranks them.
