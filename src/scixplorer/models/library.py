@@ -288,12 +288,17 @@ def _pinned_ids(expr: Expr | None, id_field: Field[Any, Any]) -> tuple[str, ...]
     return None if pinned is None else tuple(pinned)
 
 
+#: The statuses with which ADS answers for a library id it does not know: 410 ("Library
+#: specified does not exist"), and 404, which it used to send.
+NO_SUCH_LIBRARY = frozenset({404, 410})
+
+
 class LibraryBackend:
     """Runs :class:`Library` queries: fetch metadata from ADS, then filter locally.
 
     A query whose filter pins library ids (a top-level ``Library.id == v`` or
     ``Library.id.in_(vs)``) fetches exactly those libraries, so other users'
-    public libraries can be found; an id ADS does not know (404) yields no row.
+    public libraries can be found; an id ADS does not know (410, or 404) yields no row.
     Any other query lists the caller's own libraries with one request. The
     filter, ordering, offset and limit are then applied in Python.
     """
@@ -341,7 +346,7 @@ class LibraryBackend:
                 try:
                     metadata = yield from fetch_library(library_id)
                 except APIError as exc:
-                    if exc.status_code == 404:
+                    if exc.status_code in NO_SUCH_LIBRARY:
                         continue
                     raise
                 found.append(metadata)

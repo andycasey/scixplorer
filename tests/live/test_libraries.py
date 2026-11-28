@@ -16,7 +16,7 @@ import pytest
 from scixplorer.client import Client
 from scixplorer.exceptions import APIError, DataWarning
 from scixplorer.models.document import Document
-from scixplorer.models.library import Library, fetch_bibcodes
+from scixplorer.models.library import NO_SUCH_LIBRARY, Library, fetch_bibcodes
 
 from .harness import Live, complete, compiled
 from .support import LiveTransport, redact
@@ -44,20 +44,22 @@ def test_library_listing(live_client: Client) -> None:
 
 
 def test_unknown_library_id_yields_no_row(live_client: Client, live_transport: LiveTransport) -> None:
-    """A library id that does not exist yields no row, because ADS answers HTTP 404 for it.
+    """A library id that does not exist yields no row, because ADS answers HTTP 410 (or 404) for it.
 
-    Depends on it: LibraryBackend._fetch treating (only) HTTP 404 as "no such library".
+    Depends on it: LibraryBackend._fetch treating (only) the statuses in
+    models.library.NO_SUCH_LIBRARY as "no such library".
     """
     unknown = base64.urlsafe_b64encode(uuid.uuid4().bytes).decode().rstrip("=")
     try:
         found = Library.select().where(Library.id == unknown).using(live_client).all()
     except APIError as exc:
         raise AssertionError(
-            f"ADS answered HTTP {exc.status_code} for an unknown library id, not 404, so the client raises "
-            f"instead of returning no row: {redact(str(exc), live_transport.hidden)}"
+            f"ADS answered HTTP {exc.status_code} for an unknown library id, not one of "
+            f"{sorted(NO_SUCH_LIBRARY)}, so the client raises instead of returning no row: "
+            f"{redact(str(exc), live_transport.hidden)}"
         ) from None
     exchange = live_transport.last("biblib/libraries")
-    assert found == [] and exchange is not None and exchange.status == 404, (found, exchange)
+    assert found == [] and exchange is not None and exchange.status in NO_SUCH_LIBRARY, (found, exchange)
 
 
 def test_get_public_library_by_id(public_library: Library) -> None:

@@ -373,8 +373,9 @@ def test_a_pin_under_or_or_not_is_not_a_pin(server: FakeADS, client: Client) -> 
     assert server.calls == [("GET", "/biblib/libraries")] * 2
 
 
-def test_a_pinned_id_ads_does_not_know_yields_no_row(server: FakeADS, client: Client) -> None:
-    server.on("GET", "/biblib/libraries/gone", {"error": "Library does not exist"}, status=404)
+@pytest.mark.parametrize("status", [404, 410])
+def test_a_pinned_id_ads_does_not_know_yields_no_row(server: FakeADS, client: Client, status: int) -> None:
+    server.on("GET", "/biblib/libraries/gone", {"error": "Library specified does not exist."}, status=status)
     server.on("GET", "/biblib/libraries/b", {"metadata": metadata("b"), "documents": []})
     found = Library.select().where(Library.id.in_(["gone", "b"])).using(client).all()
     assert [library.id for library in found] == ["b"]
@@ -416,7 +417,7 @@ def test_get_by_name_and_by_id(server: FakeADS, default_client: Client) -> None:
     assert Library.get(name="Two").id == "b"
     with pytest.raises(Library.DoesNotExist):
         Library.get(name="Three")
-    server.on("GET", "/biblib/libraries/gone", {"error": "no such library"}, status=404)
+    server.on("GET", "/biblib/libraries/gone", {"error": "Library specified does not exist."}, status=410)
     with pytest.raises(Library.DoesNotExist) as raised:
         Library.get(id="gone")
     assert isinstance(raised.value, DoesNotExist)

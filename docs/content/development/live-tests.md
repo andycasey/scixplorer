@@ -160,7 +160,7 @@ What to change when an assumption is broken:
 | `test_paging.py::test_bigquery_query_filters_the_upload` | A bigquery `q` filters the upload | `search._finish` (what stays in `q`) |
 | `test_paging.py::test_bigquery_sort_start_and_rows` | Bigquery honours `sort`, `start`, `rows` | `SearchPlan.request`; `SearchBackend.run` |
 | `test_libraries.py::test_library_listing` | `GET /biblib/libraries` lists libraries with ids, with the declared types | `LibraryBackend`; the `Library` field classes |
-| `test_libraries.py::test_unknown_library_id_yields_no_row` | An unknown library id is answered 404 | `LibraryBackend._fetch` (the 404 check) |
+| `test_libraries.py::test_unknown_library_id_yields_no_row` | An unknown library id is answered 410 (or 404) | `models.library.NO_SUCH_LIBRARY` |
 | `test_libraries.py::test_get_public_library_by_id` | A public library's metadata can be fetched by id | `fetch_library` |
 | `test_libraries.py::test_fetch_bibcodes_paging_is_consistent` | `start`/`rows` paging of a library's bibcodes is consistent | `models.library.fetch_bibcodes`; `DEFAULT_PAGE_SIZE` |
 | `test_libraries.py::test_docs_library_counts_its_documents` | `docs(library/<id>)` finds 1 to `num_documents` documents | `config.library_membership` (switch the default to `"bibcodes"` if this fails) |
