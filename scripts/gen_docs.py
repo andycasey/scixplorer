@@ -472,7 +472,7 @@ DOCUMENT_GROUPS: list[tuple[str, str, list[str]]] = [
     ("Full text and data", "", [
         "abs", "full", "body", "ack", "caption", "data", "data_count", "esources", "links_data", "has",
     ]),
-    ("Funding", "", ["grant", "grant_agencies", "grant_id"]),
+    ("Funding", "", ["grant"]),
     ("Record keeping", "", ["entry_date", "indexstamp"]),
 ]
 

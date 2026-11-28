@@ -293,10 +293,6 @@ class Document(Model):
     )
     gpn_id = IntegerField("Gazetteer of Planetary Nomenclature identifiers of those features.", multivalued=True)
     grant = TextField("Search by grant identifiers and grant agencies.", multivalued=True)
-    grant_agencies = VirtualField(
-        "A field with just the grant agencies name (e.g., NASA). Not in the published index schema."
-    )
-    grant_id = VirtualField("Search by grant identifier. Not in the published index schema.")
     has = StringField(
         "The names of the fields this record has values for; e.g. has == 'body' finds records with full text.",
         multivalued=True,

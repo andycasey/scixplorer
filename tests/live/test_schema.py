@@ -16,12 +16,9 @@ from .support import Findings
 
 pytestmark = pytest.mark.live
 
-#: Modelled fields known to be absent from schema.xml, and why they stay; tests/live/test_fields.py
-#: checks that ADS still accepts them.
-KNOWN_UNSCHEMED = {
-    "grant_agencies": "offered by the previous client; see test_field_missing_from_schema_is_searchable",
-    "grant_id": "offered by the previous client; see test_field_missing_from_schema_is_searchable",
-}
+#: Modelled fields known to be absent from schema.xml, and why they stay. There are none now:
+#: grant_agencies and grant_id were removed from Document when ADS stopped accepting them.
+KNOWN_UNSCHEMED: dict[str, str] = {}
 
 #: The kinds of difference that mean Document declares a field wrongly.
 MISMATCHES = ("class ", "multivalued ", "stored ")

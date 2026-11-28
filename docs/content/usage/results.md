@@ -117,8 +117,8 @@ Some things to know:
 ### Search-only fields
 
 Some fields can be searched but are never returned: `abs`, `affil`, `all`, `arxiv`, `collection`,
-`full`, `grant_agencies`, `grant_id`, `inst`, `lang` and `orcid`. Selecting one raises `QueryError`, and
-reading one on a document raises `AttributeError`:
+`full`, `inst`, `lang` and `orcid`. Selecting one raises `QueryError`, and reading one on a document
+raises `AttributeError`:
 
 <!-- docs-test: raises AttributeError -->
 ```python

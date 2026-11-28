@@ -46,7 +46,6 @@ case and about 60 to 100 in a normal run:
 |---|---:|---:|
 | Shared fixtures: pinned records (1), default fields (1), sample (1), probes (at most 10) | 13 | 4 |
 | `test_records.py` (deferred fields, at most 4) | 4 | 1 |
-| `test_fields.py` (fields missing from the schema, at most 3) | 3 | 1 |
 | `test_exactness.py` (`=field` table at most 7, author counts 2, `=bibcode` 2) | 11 | 6 |
 | `test_query_syntax.py` | 27 | 26 |
 | `test_operators.py` | 9 | 9 |
@@ -54,10 +53,10 @@ case and about 60 to 100 in a normal run:
 | `test_services.py` (one request per service) | 6 | 6 |
 | `test_libraries.py` | 2 | 2 |
 | `test_authors.py` (per-author arrays and `pos()`: all checks in one request, then one per check, at most 9) | 10 | 1 |
-| **`--live`** | **93** | **64** |
+| **`--live`** | **90** | **63** |
 | `test_libraries.py` with `--live-library` (paging at most 4) | +10 | +9 |
 | `test_libraries_write.py` with `--live-write` (16 changes, 6 deletions) | +22 | +22 |
-| **With both flags** | **125** | **95** |
+| **With both flags** | **122** | **94** |
 
 Retries are extra: the live client retries a 502/503/504 once, and the retry
 counts. The schema-drift test makes one request to GitHub, which is not counted.
@@ -109,7 +108,6 @@ What to change when an assumption is broken:
 | `test_records.py::test_deferred_fields_can_be_selected` | Selecting `ack`, `body`, `caption`, `citation`, `credit`, `mention`, `reference` is accepted | Make the rejected field search-only (`stored=False`), so that it is never put in `fl` |
 | `test_records.py::test_deferred_fields_have_declared_types` | Deferred fields have their declared types | The class or `multivalued=` of the named field |
 | `test_fields.py::test_search_alias[...]` | `arxiv:`, `collection:`, `affil:`, `inst:`, `orcid:`, `full:`, `abs:` are accepted and match | The `VirtualField` of that name; `schema_report.QUERY_PARSER` |
-| `test_fields.py::test_field_missing_from_schema_is_searchable[...]` | `grant_agencies:` and `grant_id:` are accepted although schema.xml lacks them | Remove `Document.grant_agencies` / `grant_id` |
 | `test_fields.py::test_not_indexed_fields_are_returned` | `links_data` and `page_range` are returned | Their definitions in `models/document.py` |
 | `test_query_syntax.py::test_fielded_phrase` | `title:"w1 w2"` is a phrase match | `solr.QUOTED_FIELD_TYPES` |
 | `test_query_syntax.py::test_integer_equality` | `year:1998` matches although Solr keeps year as a string | `solr.QUOTED_FIELD_TYPES`; `Document.year` (IntegerField) |
