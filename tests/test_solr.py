@@ -124,6 +124,12 @@ def test_quoting_lives_in_one_table():
     [
         (P.citation_count_norm == 0.25, "citation_count_norm:0.25"),
         (P.citation_count_norm == 2, "citation_count_norm:2"),
+        (P.citation_count_norm == 1e-05, "citation_count_norm:0.00001"),
+        (P.citation_count_norm == 1.5e-07, "citation_count_norm:0.00000015"),
+        (P.citation_count_norm == -2.5e-05, "citation_count_norm:-0.000025"),
+        (P.citation_count_norm == 1e16, "citation_count_norm:10000000000000000"),
+        (P.citation_count_norm == 1.0, "citation_count_norm:1.0"),
+        (P.citation_count_norm.between(1e-05, 0.5), "citation_count_norm:[0.00001 TO 0.5]"),
         (P.public == False, "public:false"),  # noqa: E712
         (P.full == "dark matter", 'full:"dark matter"'),
         (P.entry_date == now(), "entry_date:NOW"),

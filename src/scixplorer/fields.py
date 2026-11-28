@@ -962,7 +962,10 @@ class FloatField(Field[T, NumericExpr]):
     def _to_solr(self, value: Any) -> str:
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             raise self._reject(value, "a finite number")
-        return repr(value)
+        if isinstance(value, int):
+            return str(int(value))
+        # Never with an exponent: ADS matches nothing for a range bound written as 1e-05.
+        return format(Decimal(repr(float(value))), "f")
 
 
 class BooleanField(Field[T, FieldExpr]):
