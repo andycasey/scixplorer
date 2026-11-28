@@ -586,7 +586,6 @@ EXPRESSIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ('Document.title.like("star-form*")', ""),
         ('Document.title.like("colo?r")', "`?` is one character"),
         ('Document.title.like("star%")', "`%` is the same as `*`"),
-        ('Document.title.contains("astro")', ""),
         ('Document.title.startswith("The Cannon")', "a pattern with a space is quoted"),
         ('Document.keyword.in_(["galaxies", "quasars"], exact=True)', ""),
         ('Document.aff == "Max-Planck"', ""),

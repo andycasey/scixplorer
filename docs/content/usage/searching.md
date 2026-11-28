@@ -116,13 +116,12 @@ Sets of more than 50 bibcodes are sent differently; see
 
 ## Wildcards
 
-Text, name and keyword fields support three kinds of wildcard match:
+Text, name and keyword fields support two kinds of wildcard match:
 
 | Method | Meaning | Example | Sent as |
 |---|---|---|---|
 | `like(pattern)` | `*` (or `%`) is any run of characters, `?` is one character | `title.like("exoplanet*")` | `title:exoplanet*` |
 | `startswith(text)` | starts with `text`, taken literally | `title.startswith("JWST")` | `title:JWST*` |
-| `contains(text)` | contains `text`, taken literally | `title.contains("astro")` | `title:*astro*` |
 
 ```python
 search.to_solr(Document.title.like("star-form*"))
@@ -134,6 +133,11 @@ search.to_solr(Document.author.like("Kewley, L*"))
 `like()` uses the pattern exactly as written: `like("JWST")` matches only the word JWST. To match a
 literal `*`, `?` or backslash, put a backslash before it. A pattern containing a space is sent as a quoted
 phrase.
+
+SciX rejects a pattern that starts with a wildcard, on every field. So `like("*astro")` and
+`contains("astro")` on a field of `Document` raise `UnsupportedQueryError` when the search is planned,
+before any request is made. `contains()` does work on the models that are searched locally, including
+through a relation: `Document.journal.title.contains("astro")`.
 
 ## Combine conditions
 

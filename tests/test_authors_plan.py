@@ -54,7 +54,7 @@ def test_fixture_data() -> None:
         (Document.authors.any(Author.orcid == "0000-0002-1825-0097"), 'orcid:"0000-0002-1825-0097"'),
         (Document.authors.any(Author.orcid.exact("0000-0002-1825-0097")), 'orcid:"0000-0002-1825-0097"'),
         (Document.authors.any(Author.orcid_pub == "0000-0002-1825-0097"), 'orcid_pub:"0000-0002-1825-0097"'),
-        (Document.authors.any(Author.email.like("*@monash.edu")), "email:*@monash.edu"),
+        (Document.authors.any(Author.email.like("acasey@*")), "email:acasey@*"),
         (Document.authors.any(Author.aff == "Monash"), 'aff:"Monash"'),
         (Document.authors.any(Author.aff.exact("Monash")), '=aff:"Monash"'),
         (Document.authors.any(Author.aff_id == MONASH_ID), f'aff_id:"{MONASH_ID}"'),
@@ -121,7 +121,7 @@ def test_exact_conditions(expr: Expr, expected: str) -> None:
         (Document.authors.any(Author.name == "Casey, A"), Document.author == "Casey, A"),
         (Document.authors[0].name == "Casey, A", Document.author[0] == "Casey, A"),
         (Document.authors[1:4].any(Author.name.exact("Casey, A")), Document.author[1:4].exact("Casey, A")),
-        (Document.authors.any(Author.email.like("*@monash.edu")), Document.email.like("*@monash.edu")),
+        (Document.authors.any(Author.email.like("acasey@*")), Document.email.like("acasey@*")),
     ],
 )
 def test_single_conditions_compile_as_the_shorthand(long: Expr, short: Expr) -> None:

@@ -7,7 +7,7 @@ from datetime import date, datetime
 import pytest
 from helpers import Journal, Paper
 
-from scixplorer.exceptions import QueryError
+from scixplorer.exceptions import QueryError, UnsupportedQueryError
 from scixplorer.expr import (
     EVERYTHING,
     NOTHING,
@@ -53,7 +53,6 @@ GOLDEN = [
     (P.title.like("JWST*"), "title:JWST*"),
     (P.title.like("star-form*"), r"title:star\-form*"),
     (P.author.like("Casey, A*"), 'author:"Casey, A*"'),
-    (P.title.contains("astro"), "title:*astro*"),
     (P.year.between(2018, 2019), "year:[2018 TO 2019]"),
     (P.year >= 2020, "year:[2020 TO *]"),
     (P.year > 2020, "year:[2021 TO *]"),
@@ -158,8 +157,7 @@ def test_invalid_values_are_rejected_at_compile_time_too():
     [
         (r'a+b-c&d|e!f(g)h{i}j[k]l^m"n~o:p\\q/r*', r"a\+b\-c\&d\|e\!f\(g\)h\{i\}j\[k\]l\^m\"n\~o\:p\\q\/r*"),
         (r"lit\*eral\?s", r"lit\*eral\?s"),
-        ("?ab*", "?ab*"),
-        ("*", "*"),
+        ("a?b*", "a?b*"),
         ('Ca\\\\sey "A\\*?', r'"Ca\\sey \"A\*?"'),
         ("a\tb", '"a\tb"'),
     ],
@@ -168,10 +166,20 @@ def test_like_patterns(pattern, expected):
     assert compile(Like(F["title"], pattern)) == f"title:{expected}"
 
 
-def test_startswith_and_contains_escape_their_text():
+def test_startswith_escapes_its_text():
     assert compile(P.title.startswith("what?")) == r"title:what\?*"
-    assert compile(P.title.contains("a-b")) == r"title:*a\-b*"
     assert compile(P.author.startswith("Casey, A")) == 'author:"Casey, A*"'
+
+
+@pytest.mark.parametrize(
+    "expr",
+    [P.title.contains("astro"), P.title.like("*astro"), P.title.like("?stro*"), P.title.like("*"), P.title.like("%a")],
+)
+def test_pattern_starting_with_a_wildcard_is_refused(expr):
+    """ADS rejects them on every field (LEADING_WILDCARD_NOT_ALLOWED), so no request is made."""
+    with pytest.raises(UnsupportedQueryError, match="Paper.title cannot be matched .* starts with a wildcard"):
+        compile(expr)
+    assert compile(P.title.like(r"\*astro*")) == r"title:\*astro*"  # an escaped * is a literal character
 
 
 def test_percent_alias():

@@ -10,7 +10,7 @@ import re
 from collections.abc import Iterable
 from typing import Any, NamedTuple
 
-from .exceptions import QueryError
+from .exceptions import QueryError, UnsupportedQueryError
 from .expr import (
     And,
     Constant,
@@ -107,7 +107,7 @@ def _compile(expr: Expr) -> _Fragment:
     if isinstance(expr, In):
         return _compile_in(expr)
     if isinstance(expr, Like):
-        return _Fragment(f"{expr.field.solr_name}:{_compile_pattern(expr.pattern)}")
+        return _Fragment(f"{expr.field.solr_name}:{_compile_pattern(expr.pattern, expr.field)}")
     if isinstance(expr, Range):
         return _compile_range(expr)
     if isinstance(expr, Func):
@@ -234,15 +234,25 @@ def _func_arg(arg: Any) -> str:
     return str(arg)
 
 
-def _compile_pattern(pattern: str) -> str:
-    """Compile a wildcard pattern.
+def _compile_pattern(pattern: str, field: Field[Any, Any]) -> str:
+    """Compile a wildcard pattern of ``field``.
 
     A pattern containing whitespace is written as a quoted phrase (escaping
     backslashes and double quotes); otherwise as a single term with Lucene
     special characters backslash-escaped. Literal ``*`` and ``?`` are escaped in
     both forms; wildcards are kept.
+
+    Raises :class:`~scixplorer.exceptions.UnsupportedQueryError` for a pattern
+    that starts with a wildcard, which ADS rejects on every field
+    (``LEADING_WILDCARD_NOT_ALLOWED``).
     """
     tokens = parse_pattern(pattern)
+    if tokens and isinstance(tokens[0], Wildcard):
+        raise UnsupportedQueryError(
+            f"{field._label()} cannot be matched with {pattern!r}: ADS rejects a pattern that starts with a "
+            f"wildcard, which is what contains() makes. Start the pattern with a literal character, as in "
+            f"like('astro*') or startswith('astro'), or match whole words with =="
+        )
     phrase = any(isinstance(t, str) and _WHITESPACE.search(t) for t in tokens)
     parts = []
     for token in tokens:

@@ -16,6 +16,7 @@ from urllib.parse import urlencode
 import pytest
 
 from scixplorer import solr
+from scixplorer.exceptions import UnsupportedQueryError
 from scixplorer.expr import NOTHING, Expr, days_ago
 from scixplorer.models.affiliation import Affiliation
 from scixplorer.models.document import Document
@@ -332,13 +333,16 @@ def test_wildcard_inside_phrase(probes: ProbeResults) -> None:
 
 
 def test_leading_wildcard(live: Live, findings: Findings) -> None:
-    """A leading wildcard from .contains(), title:*astro*, is answered (not rejected) with matching records.
+    """A pattern that starts with a wildcard, title:*astro*, is rejected by ADS (LEADING_WILDCARD_NOT_ALLOWED).
 
-    Depends on it: TextExpr.contains() being usable on Document fields.
+    Sent as a raw query, because the client refuses to compile one. Depends on
+    it: solr._compile_pattern raising UnsupportedQueryError for such a pattern
+    (every Document.<field>.contains()); if ADS answers this, that can be lifted.
     """
-    outcome = live.search(compiled(Document.title.contains("astro"), "title:*astro*"),
-                          fields=("title", "alternate_title"), rows=3)
+    with pytest.raises(UnsupportedQueryError):
+        plan(Document.select().where(Document.title.contains("astro")))
+    outcome = live.count(Document.raw("title:*astro*"))
     findings.add("leading wildcard", f"{outcome.q}: " + (outcome.error or f"answered, numFound {outcome.num_found}"))
-    outcome.require("ADS rejects a leading wildcard, so TextExpr.contains() cannot be used on Document")
-    bad = [doc.get("bibcode") for doc in outcome.docs if not any("astro" in t.lower() for t in titles(doc))]
-    assert outcome.num_found and not bad, outcome.explain(f"no title containing 'astro' in {bad}")
+    assert not outcome.ok and outcome.status == 400, outcome.explain(
+        "ADS answers a leading wildcard, so solr._compile_pattern need not refuse it"
+    )

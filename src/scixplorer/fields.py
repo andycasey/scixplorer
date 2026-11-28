@@ -254,6 +254,8 @@ class TextExpr(FieldExpr):
         """Wildcard match: ``*`` (or ``%``) is any run of characters, ``?`` is one character.
 
         Precede a wildcard character or a backslash with a backslash to match it literally.
+        ADS rejects a pattern that starts with a wildcard, so searching documents with
+        one raises :class:`~scixplorer.exceptions.UnsupportedQueryError`.
         """
         if not isinstance(pattern, str):
             raise TypeError(f"{self!r}.like() needs a str pattern, not {pattern!r}")
@@ -266,7 +268,14 @@ class TextExpr(FieldExpr):
         return self._wrap(Like(self.field, escape_pattern(prefix) + "*"))
 
     def contains(self, text: str) -> Expr:
-        """Match values containing ``text`` (taken literally)."""
+        """Match values containing ``text`` (taken literally).
+
+        For the models that are searched locally (journals, affiliations, UAT concepts,
+        planetary features, libraries). ADS rejects a pattern that starts with a
+        wildcard, so on a field of ``Document`` the search raises
+        :class:`~scixplorer.exceptions.UnsupportedQueryError`; a condition on a related
+        model, such as ``Document.journal.title.contains("astro")``, is resolved locally and works.
+        """
         if not isinstance(text, str):
             raise TypeError(f"{self!r}.contains() needs a str, not {text!r}")
         return self._wrap(Like(self.field, "*" + escape_pattern(text) + "*"))

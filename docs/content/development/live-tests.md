@@ -131,7 +131,7 @@ What to change when an assumption is broken:
 | `test_query_syntax.py::test_single_token_wildcard` | `title:exoplan*` is a prefix match | `solr._compile_pattern` |
 | `test_query_syntax.py::test_escaped_specials_in_wildcard` | `title:star\-form*` is accepted | `solr._LUCENE_SPECIALS` |
 | `test_query_syntax.py::test_wildcard_inside_phrase` | `author:"Last, I*"` matches that author | `solr._compile_pattern` (quoted form) |
-| `test_query_syntax.py::test_leading_wildcard` | `title:*astro*` is answered, not rejected | `TextExpr.contains` (forbid it on Document if rejected) |
+| `test_query_syntax.py::test_leading_wildcard` | `title:*astro*` is rejected (`LEADING_WILDCARD_NOT_ALLOWED`) | `solr._compile_pattern` (stop refusing patterns that start with a wildcard) |
 | `test_exactness.py::test_exact_prefix_on_every_text_and_name_field` | `=field:"a"` is accepted on every text and name field (table in the message) | `Field.match_kind` of each rejected field; `solr.EXPANDED_MATCH_KINDS` |
 | `test_exactness.py::test_exact_author_matches_its_record` | `=author:"Last, First M."` matches that exact name | `NameField.match_kind` |
 | `test_exactness.py::test_exact_author_is_no_broader` | `=author:` never finds more than `author:` | `NameField` documentation (SPEC section 5) |
