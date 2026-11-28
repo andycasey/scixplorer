@@ -228,6 +228,11 @@ def test_other_formats_keep_standard_output_for_the_data(paper: Path) -> None:
     assert row["bibcode"] == code(4) and row["score"] == 96.0
 
 
+def test_twenty_five_papers_are_listed_unless_another_number_is_asked_for(paper: Path) -> None:
+    _, out, _, api = run(str(paper), "--bibcodes", api=SciX(documents(40)))
+    assert len(out.split()) == 25 and api.params()["rows"] == "25"
+
+
 def test_every_entry_of_a_bibtex_file_is_used(paper: Path) -> None:
     _, out, _, _ = run(str(paper.with_name("refs.bib")), "-n", "all")
     assert out.splitlines()[0] == "refs.bib: 7 references in refs.bib"

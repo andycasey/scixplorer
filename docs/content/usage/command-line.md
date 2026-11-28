@@ -189,7 +189,7 @@ among them:
 ```shell
 scix-missing paper.tex                          # the papers paper.tex cites
 scix-missing references.bib                     # every entry of a BibTeX file
-scix-missing paper.tex -n 20 --bibtex >> references.bib
+scix-missing paper.tex -n 50 --bibtex >> references.bib
 ```
 
 ```text
@@ -211,8 +211,8 @@ or of the `.bbl` file beside it. A reference is identified by its DOI, its arXiv
 The papers are found by the wording of titles and abstracts (SciX's
 [`similar` operator]({{< ref "usage/operators" >}})), so they are papers on the same subject, most alike
 first; errata are left out. This takes about twenty seconds however many references there are, and a
-bar shows the wait on a terminal. `-n`, `--format`, `--bibtex`, `--json` and `--bibcodes` mean what they
-do for `scix`.
+bar shows the wait on a terminal. It lists 25 papers unless `-n` says otherwise; `--format`, `--bibtex`,
+`--json` and `--bibcodes` mean what they do for `scix`.
 
 ## How fast it is
 

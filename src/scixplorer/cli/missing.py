@@ -428,7 +428,7 @@ def _parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("file", type=Path, metavar="FILE", help="a .tex or .bib file")
-    parser.add_argument("-n", "--limit", type=_limit, default=10, metavar="N", help="print N documents (default: 10)")
+    parser.add_argument("-n", "--limit", type=_limit, default=25, metavar="N", help="print N documents, or 'all' (default: 25)")
     parser.add_argument("-a", "--all", action="store_true", help="use every entry of the BibTeX files, not only those the LaTeX file cites")
     parser.add_argument("-f", "--format", choices=FORMATS, default=None, metavar="FORMAT", help="print the results as: " + ", ".join(FORMATS))
     parser.add_argument("--bibtex", dest="format", action="store_const", const="bibtex", help="the same as --format bibtex")
