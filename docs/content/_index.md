@@ -14,7 +14,7 @@ description: A typed Python client for SciX (Science Explorer), the successor to
 
 {{< hextra/hero-headline >}}Search SciX with Python{{< /hextra/hero-headline >}}
 
-{{< hextra/hero-subtitle >}}A typed client for [SciX](https://scixplorer.org), the successor to NASA/ADS. Write searches as Python expressions: scixplorer checks them as you write them, sends the Solr query SciX expects, and gives back typed results.{{< /hextra/hero-subtitle >}}
+{{< hextra/hero-subtitle >}}A typed client for {{< scix-logo >}}, the successor to NASA/ADS. Write searches as Python expressions: scixplorer checks them as you write them, sends the Solr query SciX expects, and gives back typed results.{{< /hextra/hero-subtitle >}}
 
 <div class="landing-buttons">
 {{< hextra/hero-button text="Get started" link="getting-started/install/" >}}

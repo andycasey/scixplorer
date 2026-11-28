@@ -1,0 +1,11 @@
+{{- /*
+The SciX logo, as a link to SciX, for use inside a sentence.
+
+The drawing is the one the SciX website shows (docs/assets/images/scix-logo.svg, from
+github.com/adsabs/nectar), with its white parts in the colour of the text around it so that it reads
+on a light page as well as on a dark one.
+
+@example A client for {{< scix-logo >}}, the successor to NASA/ADS.
+*/ -}}
+{{- $logo := resources.Get "images/scix-logo.svg" -}}
+<a href="https://scixplorer.org" class="scix-logo not-prose" title="SciX (Science Explorer)" target="_blank" rel="noreferrer">{{ $logo.Content | chomp | safeHTML }}</a>
