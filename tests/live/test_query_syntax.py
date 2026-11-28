@@ -82,13 +82,15 @@ def test_integer_range_partition_on_citation_count(live: Live) -> None:
     """Open-ended integer ranges on citation_count partition a set, with an exclusive bound sent as +1.
 
     numFound(S AND cc >= 0) == numFound(S AND cc <= 10) + numFound(S AND cc > 10).
-    Depends on it: IntegerField.step and solr._compile_range.
+    cc <= 10 is sent as [0 TO 10], because ADS matches nothing for [* TO 10] on a
+    numeric field. Depends on it: IntegerField.step, Field.floor and
+    solr._compile_range.
     """
     cc = Document.citation_count
     partition(
         live,
         compiled(closed_set() & (cc >= 0), f"{S} AND citation_count:[0 TO *]"),
-        compiled(closed_set() & (cc <= 10), f"{S} AND citation_count:[* TO 10]"),
+        compiled(closed_set() & (cc <= 10), f"{S} AND citation_count:[0 TO 10]"),
         compiled(closed_set() & (cc > 10), f"{S} AND citation_count:[11 TO *]"),
     )
 
@@ -134,8 +136,9 @@ def test_datetime_range_with_quoted_timestamps(live: Live) -> None:
 
     numFound(S AND entry_date >= 1990) == numFound(S AND entry_date < T) +
     numFound(S AND entry_date >= T); the exclusive side is sent as
-    (entry_date:[* TO "T"] AND -entry_date:"T"). Depends on it: DateTimeField
-    in solr.QUOTED_FIELD_TYPES, and solr._compile_range.
+    (entry_date:["0001-01-01T00:00:00Z" TO "T"] AND -entry_date:"T"), with the
+    floor of DateTimeField in place of *. Depends on it: DateTimeField in
+    solr.QUOTED_FIELD_TYPES, DateTimeField.floor, and solr._compile_range.
     """
     when = datetime(2016, 1, 1, tzinfo=timezone.utc)
     stamp = '"2016-01-01T00:00:00Z"'
@@ -143,7 +146,10 @@ def test_datetime_range_with_quoted_timestamps(live: Live) -> None:
     partition(
         live,
         compiled(closed_set() & (entry >= datetime(1990, 1, 1)), f'{S} AND entry_date:["1990-01-01T00:00:00Z" TO *]'),
-        compiled(closed_set() & (entry < when), f"{S} AND (entry_date:[* TO {stamp}] AND -entry_date:{stamp})"),
+        compiled(
+            closed_set() & (entry < when),
+            f'{S} AND (entry_date:["0001-01-01T00:00:00Z" TO {stamp}] AND -entry_date:{stamp})',
+        ),
         compiled(closed_set() & (entry >= when), f"{S} AND entry_date:[{stamp} TO *]"),
     )
 
@@ -215,7 +221,7 @@ def test_or_not(live: Live) -> None:
     b = Document.citation_count <= 10
     expr = compiled(
         closed_set() & (b | ~b),
-        f"{S} AND (citation_count:[* TO 10] OR (*:* AND -citation_count:[* TO 10]))",
+        f"{S} AND (citation_count:[0 TO 10] OR (*:* AND -citation_count:[0 TO 10]))",
     )
     whole = live.total(closed_set(), "rejected")
     outcome = live.count(expr).require("rejected")
@@ -228,7 +234,7 @@ def test_not_of_group(live: Live) -> None:
     Depends on it: solr._operand parenthesising a negated group.
     """
     ab = (Document.year == 2015) & (Document.citation_count <= 10)
-    group = "year:2015 AND citation_count:[* TO 10]"
+    group = "year:2015 AND citation_count:[0 TO 10]"
     expr = compiled(closed_set() & (ab | ~ab), f"{S} AND (({group}) OR (*:* AND -({group})))")
     whole = live.total(closed_set(), "rejected")
     outcome = live.count(expr).require("rejected")

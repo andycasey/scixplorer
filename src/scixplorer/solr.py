@@ -185,6 +185,10 @@ def _compile_range(expr: Range) -> _Fragment:
     integer by one, a month-precision date by a month. Any other exclusive bound
     becomes an inclusive range that excludes the bound value, compiled as
     ``And(inclusive range, Not(Match(field, bound)))``.
+
+    A missing upper bound is ``*``. A missing lower bound is ``*`` only for fields
+    without a ``Field.floor``: ADS matches nothing for ``[* TO x]`` on a numeric or
+    timestamp field, so those send their lowest value instead.
     """
     field = expr.field
     lo, hi = expr.lo, expr.hi
@@ -203,9 +207,16 @@ def _compile_range(expr: Range) -> _Fragment:
             hi = stepped
     if excluded:
         return _compile_and((Range(field, lo, hi), *(Not(Match(field, v)) for v in excluded)))
-    lo_text = "*" if lo is None else format_value(field, lo)
+    lo_text = _open_lower_bound(field) if lo is None else format_value(field, lo)
     hi_text = "*" if hi is None else format_value(field, hi)
     return _Fragment(f"{field.solr_name}:[{lo_text} TO {hi_text}]")
+
+
+def _open_lower_bound(field: Field[Any, Any]) -> str:
+    """The lower bound of a range that has none: ``*``, or the field's ``floor`` where ADS ignores ``*``."""
+    if field.floor is None:
+        return "*"
+    return quote(field.floor) if isinstance(field, QUOTED_FIELD_TYPES) else field.floor
 
 
 def _compile_func(expr: Func) -> _Fragment:

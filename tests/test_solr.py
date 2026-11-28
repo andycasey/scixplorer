@@ -26,8 +26,9 @@ from scixplorer.expr import (
     days_ago,
     now,
 )
-from scixplorer.fields import DateTimeField, StringField
+from scixplorer.fields import DateTimeField, IntegerField, StringField, floored
 from scixplorer.model import Model
+from scixplorer.models.document import Document
 from scixplorer.solr import QUOTED_FIELD_TYPES, compile, compile_order, format_value, quote
 
 
@@ -37,6 +38,9 @@ class Dated(Model):
 
 P = Paper
 F = Paper._fields
+
+#: FloatField.floor: the lowest 32-bit float, written without an exponent.
+FLOAT_FLOOR = "-340282350000000000000000000000000000000"
 A = P.year == 2020
 B = P.bibstem == "ApJ"
 C = P.author == "Ness, M"
@@ -53,7 +57,7 @@ GOLDEN = [
     (P.year.between(2018, 2019), "year:[2018 TO 2019]"),
     (P.year >= 2020, "year:[2020 TO *]"),
     (P.year > 2020, "year:[2021 TO *]"),
-    (P.year < 2020, "year:[* TO 2019]"),
+    (P.year < 2020, "year:[-2147483648 TO 2019]"),
     (P.citation_count_norm > 0.5, "citation_count_norm:[0.5 TO *] AND -citation_count_norm:0.5"),
     (P.entry_date >= datetime(2021, 12, 1), 'entry_date:["2021-12-01T00:00:00Z" TO *]'),
     (P.entry_date >= days_ago(7), "entry_date:[NOW-7DAYS TO *]"),
@@ -180,9 +184,14 @@ def test_percent_alias():
 @pytest.mark.parametrize(
     "expr, expected",
     [
-        (P.year <= 2020, "year:[* TO 2020]"),
+        (P.year <= 2020, "year:[-2147483648 TO 2020]"),
         (Range(F["year"], 2018, 2020, False, False), "year:[2019 TO 2019]"),
-        (P.citation_count_norm < 0.5, "citation_count_norm:[* TO 0.5] AND -citation_count_norm:0.5"),
+        (
+            P.citation_count_norm < 0.5,
+            f"citation_count_norm:[{FLOAT_FLOOR} TO 0.5] AND -citation_count_norm:0.5",
+        ),
+        (P.entry_date <= datetime(2021, 12, 1), 'entry_date:["0001-01-01T00:00:00Z" TO "2021-12-01T00:00:00Z"]'),
+        (P.entry_date <= SolrLiteral("NOW"), 'entry_date:["0001-01-01T00:00:00Z" TO NOW]'),
         (
             Range(F["citation_count_norm"], 0.1, 0.5, False, False),
             "citation_count_norm:[0.1 TO 0.5] AND -citation_count_norm:0.1 AND -citation_count_norm:0.5",
@@ -199,6 +208,20 @@ def test_percent_alias():
 )
 def test_ranges(expr, expected):
     assert compile(expr) == expected
+
+
+def test_open_lower_bound_is_the_floor_of_the_field():
+    """ADS matches nothing for [* TO x] on numeric and timestamp fields, so the field's floor is sent."""
+
+    class Counted(Model):
+        open = floored(IntegerField("An integer whose ranges honour *"), None)
+        count = floored(IntegerField("A count"), "0")
+
+    assert compile(Counted.open <= 3) == "open:[* TO 3]"
+    assert compile(Counted.count < 3) == "count:[0 TO 2]"
+    assert compile(Document.year <= 2015) == "year:[* TO 2015]"
+    assert compile(Document.citation_count <= 10) == "citation_count:[0 TO 10]"
+    assert compile(Document.classic_factor <= 10) == "classic_factor:[-2147483648 TO 10]"
 
 
 def test_lowered_range_is_parenthesised_when_nested():

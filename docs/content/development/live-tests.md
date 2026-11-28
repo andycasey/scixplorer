@@ -114,10 +114,10 @@ What to change when an assumption is broken:
 | `test_query_syntax.py::test_fielded_phrase` | `title:"w1 w2"` is a phrase match | `solr.QUOTED_FIELD_TYPES` |
 | `test_query_syntax.py::test_integer_equality` | `year:1998` matches although Solr keeps year as a string | `solr.QUOTED_FIELD_TYPES`; `Document.year` (IntegerField) |
 | `test_query_syntax.py::test_integer_range_partition_on_year` | `[a TO b]` is inclusive, `*` is open, `year > x` is `[x+1 TO *]` | `IntegerField.step`; `solr._compile_range` |
-| `test_query_syntax.py::test_integer_range_partition_on_citation_count` | The same on `citation_count` | `IntegerField.step`; `solr._compile_range` |
+| `test_query_syntax.py::test_integer_range_partition_on_citation_count` | The same on `citation_count`, where `<= 10` is sent as `[0 TO 10]` (ADS matches nothing for `[* TO 10]` on a numeric or timestamp field) | `IntegerField.step`; `Field.floor`; `solr._compile_range` |
 | `test_query_syntax.py::test_open_ended_range_on_author_count` | `author_count:[101 TO *]` returns only records with more than 100 authors | `Document.author_count` |
 | `test_query_syntax.py::test_float_exclusive_bound` | `x > v` as `(x:[v TO *] AND -x:v)` excludes exactly `v` | `solr._compile_range` (fields without `Field.step`) |
-| `test_query_syntax.py::test_datetime_range_with_quoted_timestamps` | `entry_date:["2016-01-01T00:00:00Z" TO *]` is accepted and exact | `solr.QUOTED_FIELD_TYPES` (`DateTimeField`); `solr._compile_range` |
+| `test_query_syntax.py::test_datetime_range_with_quoted_timestamps` | `entry_date:["2016-01-01T00:00:00Z" TO *]` is accepted and exact, and so is a range from `"0001-01-01T00:00:00Z"` | `solr.QUOTED_FIELD_TYPES` (`DateTimeField`); `DateTimeField.floor`; `solr._compile_range` |
 | `test_query_syntax.py::test_relative_datetime_literal` | `entry_date:[NOW-7DAYS TO *]` finds last week's records | `expr.days_ago`; `solr.format_value` (SolrLiteral) |
 | `test_query_syntax.py::test_month_precision_date_range` | `pubdate:[2020-01 TO 2020-06]` includes all of June | `DateField.to_solr`; `DateField.step` |
 | `test_query_syntax.py::test_negation_alone` | `*:* AND -clause` returns records not matching the clause | `solr._compile_and` |

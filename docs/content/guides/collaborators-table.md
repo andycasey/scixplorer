@@ -36,7 +36,7 @@ papers = (
     .order_by(Document.pubdate.desc())
 )
 search.to_solr(papers)
-# -> orcid:"0000-0001-8152-3943" AND pubdate:[2004-08 TO 2008-07] AND author_count:[* TO 50]
+# -> orcid:"0000-0001-8152-3943" AND pubdate:[2004-08 TO 2008-07] AND author_count:[0 TO 50]
 papers.count()
 # -> 2
 ```

@@ -26,6 +26,7 @@ from ..fields import (
     TextField,
     VirtualField,
     advised,
+    floored,
     outside_package_stacklevel,
 )
 from ..model import Model, Relation
@@ -232,7 +233,7 @@ class Document(Model):
     arxiv = VirtualField("Search by arXiv identifier (an alias of identifier).")
     arxiv_class = TextField("The arXiv classes a document was submitted to.", multivalued=True)
     author = NameField("Author names, 'Lastname, First M', in order.", multivalued=True)
-    author_count = IntegerField("The number of authors.")
+    author_count = floored(IntegerField("The number of authors."), "0")
     author_norm = StringField("Author names in the form 'Lastname, F'.", multivalued=True)
     bibcode = StringField(
         "Document bibliographic code. See https://ui.adsabs.harvard.edu/help/actions/bibcode for more information."
@@ -243,7 +244,7 @@ class Document(Model):
     book_author = NameField("Authors of the book containing the record (e.g. for a chapter).", multivalued=True)
     caption = TextField("Figure and table captions extracted from the full text.", multivalued=True)
     citation = StringField("Bibcodes of the documents citing this one.", multivalued=True)
-    citation_count = IntegerField("The number of citations to this document.")
+    citation_count = floored(IntegerField("The number of citations to this document."), "0")
     citation_count_norm = FloatField("Normalised citation count: citations divided by the number of authors.")
     cite_read_boost = FloatField("The normalized boost factor.")
     classic_factor = IntegerField(
@@ -253,12 +254,12 @@ class Document(Model):
     comment = TextField("Comments on the record, e.g. from the publisher.", multivalued=True)
     copyright = TextField("The copyright statement.")
     credit = StringField("Bibcodes of the documents that mention (credit) this record.", multivalued=True)
-    credit_count = IntegerField("The number of documents that mention (credit) this record.")
+    credit_count = floored(IntegerField("The number of documents that mention (credit) this record."), "0")
     data = StringField(
         "Related data sources. For example: data == 'CDS' will return records that have CDS data.",
         multivalued=True,
     )
-    data_count = IntegerField("The number of related data sources.")
+    data_count = floored(IntegerField("The number of related data sources."), "0")
     database = StringField(
         "The database(s) the document resides in (e.g., astronomy or physics).", multivalued=True
     )
@@ -332,7 +333,7 @@ class Document(Model):
         indexed=False,
     )
     mention = StringField("Bibcodes of the records (e.g. software) this document mentions.", multivalued=True)
-    mention_count = IntegerField("The number of records (e.g. software) this document mentions.")
+    mention_count = floored(IntegerField("The number of records (e.g. software) this document mentions."), "0")
     nedid = StringField("List of NED IDs for a record.", multivalued=True)
     nedtype = StringField("Keywords used to describe the NED type (e.g., galaxy, star).", multivalued=True)
     orcid = advised(VirtualField("ORCID identifier, from all possible sources."), _orcid_problem)
@@ -345,8 +346,11 @@ class Document(Model):
         _orcid_problem,
     )
     page = StringField("Page number of a record.", multivalued=True)
-    page_count = IntegerField(
-        "If page_range is present, it gives the difference between the first and last page numbers in the range."
+    page_count = floored(
+        IntegerField(
+            "If page_range is present, it gives the difference between the first and last page numbers in the range."
+        ),
+        "0",
     )
     page_range = StringField("The page range of the record. Returned, but not searchable.", indexed=False)
     planetary_feature_id = IntegerField(
@@ -371,9 +375,11 @@ class Document(Model):
     pubdate = DateField("Publication date (to month-level granularity only).")
     publisher = TextField("Name of the publisher.")
     pubnote = TextField("Notes about the publication, e.g. 'Accepted for publication in ApJ'.", multivalued=True)
-    read_count = IntegerField("The number of times the record has been viewed within a 90 day window.")
+    read_count = floored(
+        IntegerField("The number of times the record has been viewed within a 90 day window."), "0"
+    )
     reference = StringField("Bibcodes of the documents this one cites.", multivalued=True)
-    reference_count = IntegerField("The number of documents this one cites.")
+    reference_count = floored(IntegerField("The number of documents this one cites."), "0")
     score = FloatField(
         "The closeness of the document to the query match (Solr's relevance score for the query "
         "that returned it; not an index field)."
@@ -396,7 +402,8 @@ class Document(Model):
     )
     vizier = StringField("Keywords, 'subject' tags from Vizier.", multivalued=True)
     volume = StringField("The journal volume.")
-    year = IntegerField("Year of publication.")
+    # Solr keeps the year as a string, and ranges on strings honour an open lower bound.
+    year = floored(IntegerField("Year of publication."), None)
 
     journal: Relation[Journal | None] = Relation(
         Journal,

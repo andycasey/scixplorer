@@ -48,11 +48,14 @@ search.to_solr(Document.year.between(2018, 2020))
 search.to_solr(Document.year > 2020)
 # -> year:[2021 TO *]
 search.to_solr(Document.citation_count < 10)
-# -> citation_count:[* TO 9]
+# -> citation_count:[0 TO 9]
 ```
 
-Solr ranges here are inclusive, so an exclusive bound on an integer moves by one. On a floating-point
-field it becomes an inclusive range that leaves out the bound itself:
+Solr ranges here are inclusive, so an exclusive bound on an integer moves by one. A range with no lower
+bound starts at the lowest value of the field (`0` for a count) and not at `*`, because ADS matches
+nothing for `[* TO 9]` on a numeric or timestamp field; `year` and `pubdate`, which Solr keeps as text,
+do use `*`. On a floating-point field an exclusive bound becomes an inclusive range that leaves out the
+bound itself:
 
 ```python
 search.to_solr(Document.citation_count_norm > 0.5)

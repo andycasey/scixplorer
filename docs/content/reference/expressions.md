@@ -69,8 +69,8 @@ Expressions use `from scixplorer import Affiliation, Author, Document, Journal, 
 | `Document.year.between(2018, 2020)` | `year:[2018 TO 2020]` | inclusive |
 | `Document.year > 2020` | `year:[2021 TO *]` | exclusive bound moved by one |
 | `Document.year >= 2020` | `year:[2020 TO *]` |  |
-| `Document.citation_count < 10` | `citation_count:[* TO 9]` |  |
-| `Document.citation_count <= 10` | `citation_count:[* TO 10]` |  |
+| `Document.citation_count < 10` | `citation_count:[0 TO 9]` |  |
+| `Document.citation_count <= 10` | `citation_count:[0 TO 10]` |  |
 | `Document.year.in_([2019, 2021])` | `year:(2019 OR 2021)` |  |
 | `Document.citation_count_norm > 0.5` | `citation_count_norm:[0.5 TO *] AND -citation_count_norm:0.5` | a float bound is excluded explicitly |
 | `Document.citation_count_norm.between(0.5, 2.0)` | `citation_count_norm:[0.5 TO 2.0]` |  |
@@ -85,7 +85,7 @@ Expressions use `from scixplorer import Affiliation, Author, Document, Journal, 
 | `Document.entry_date >= datetime.datetime(2024, 1, 1)` | `entry_date:["2024-01-01T00:00:00Z" TO *]` | UTC timestamps are quoted |
 | `Document.date == datetime.datetime(2015, 7, 1)` | `date:"2015-07-01T00:00:00Z"` |  |
 | `Document.entry_date >= days_ago(7)` | `entry_date:[NOW-7DAYS TO *]` | evaluated by SciX |
-| `Document.entry_date <= now()` | `entry_date:[* TO NOW]` |  |
+| `Document.entry_date <= now()` | `entry_date:["0001-01-01T00:00:00Z" TO NOW]` |  |
 
 ## Combining
 

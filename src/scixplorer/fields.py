@@ -472,6 +472,11 @@ class Field(Generic[T, H]):
     #: as a :class:`~scixplorer.exceptions.QueryWarning`; the condition is still
     #: built. Set with :func:`advised`.
     advice: Callable[[Any], str | None] | None = None
+    #: The lowest value of the field, as bare Solr text, sent as the lower bound of a
+    #: range that has none (``x <= 10``). ``None`` sends ``*``. ADS matches nothing
+    #: for ``[* TO 10]`` on its numeric and timestamp fields, so those classes name
+    #: a value. Change it on one field with :func:`floored`.
+    floor: str | None = None
     name: str
     model: type
 
@@ -643,6 +648,15 @@ def advised(field: _F, advice: Callable[[Any], str | None]) -> _F:
     See :attr:`Field.advice`.
     """
     field.advice = advice
+    return field
+
+
+def floored(field: _F, floor: str | None) -> _F:
+    """Return ``field``, set to send ``floor`` as the lower bound of a range that has none.
+
+    See :attr:`Field.floor`.
+    """
+    field.floor = floor
     return field
 
 
@@ -842,6 +856,7 @@ class IntegerField(Field[T, NumericExpr]):
 
     expr_class = NumericExpr
     python_type = int
+    floor = "-2147483648"
 
     if TYPE_CHECKING:
 
@@ -901,6 +916,8 @@ class FloatField(Field[T, NumericExpr]):
 
     expr_class = NumericExpr
     python_type = float
+    #: The lowest 32-bit float, written without an exponent (ADS does not read ``-3.4E38``).
+    floor = "-340282350000000000000000000000000000000"
 
     if TYPE_CHECKING:
 
@@ -997,6 +1014,7 @@ class DateTimeField(Field[T, NumericExpr]):
 
     expr_class = NumericExpr
     python_type = datetime
+    floor = "0001-01-01T00:00:00Z"
 
     if TYPE_CHECKING:
 
