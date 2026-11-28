@@ -199,7 +199,7 @@ def test_journals(thesaurus: None, query: str, expected: str) -> None:
 def test_an_ordinary_word_is_not_a_journal(thesaurus: None) -> None:
     # "Icar" and "AJ" are abbreviations, but alone they are too like a name to be read as journals.
     assert solr("Icar") == 'author:"Icar"'
-    assert solr("nature of dark matter") == 'abs:"nature" AND abs:"of" AND uat_id:353'
+    assert solr("nature of dark matter") == 'abs:"nature of" AND uat_id:353'
 
 
 def test_a_word_that_is_a_journal_and_a_concept_is_the_journal_only_before_a_volume(thesaurus: None) -> None:
@@ -268,15 +268,26 @@ def test_a_lower_case_word_is_a_word_of_the_text_and_never_an_author(thesaurus: 
     # Only a capital letter makes a bare word an author, whether or not the thesaurus knows the word.
     assert read("casey 2005") == ("text casey · year 2005", 'abs:"casey" AND year:2005')
     assert read("Casey 2005") == ("author Casey · year 2005", 'author:"Casey" AND year:2005')
-    assert read("young halos") == ("text young · text halos", 'abs:"young" AND abs:"halos"')
+    assert read("young halos") == ('text "young halos"', 'abs:"young halos"')
     assert interpret("casey 2005", today=TODAY).relaxed() is None
-    assert solr("DR3 SDSS H2O") == 'abs:"DR3" AND abs:"SDSS" AND abs:"H2O"'
+    assert solr("DR3 SDSS H2O") == 'abs:"DR3 SDSS H2O"'
 
 
-def test_no_word_is_left_out(thesaurus: None) -> None:
-    assert solr("objects of the planets") == 'abs:"objects" AND abs:"of" AND abs:"the" AND abs:"planets"'
-    assert read("the cannon") == ("text the · text cannon", 'abs:"the" AND abs:"cannon"')
-    assert solr("of the") == 'abs:"of" AND abs:"the"'
+def test_words_that_follow_one_another_are_one_phrase_and_none_is_left_out(thesaurus: None) -> None:
+    assert solr("objects of the planets") == 'abs:"objects of the planets"'
+    assert read("the cannon") == ('text "the cannon"', 'abs:"the cannon"')
+    assert solr("of the") == 'abs:"of the"'
+    # A comma, or anything read otherwise, ends the phrase.
+    assert solr("dust, grains growth") == 'abs:"dust" AND abs:"grains growth"'
+    assert solr("dust 2019 grains") == 'abs:"dust" AND year:2019 AND abs:"grains"'
+    assert solr("dust refereed grains Casey growth") == (
+        'abs:"dust" AND property:"refereed" AND abs:"grains" AND author:"Casey" AND abs:"growth"'
+    )
+    # Should the phrase match nothing, the wider reading is its words, wherever they are.
+    wider = interpret("the cannon 2015", today=TODAY).relaxed()
+    assert wider is not None and str(wider) == "words the cannon · year 2015"
+    assert search.to_solr(wider.expr) == 'abs:"the" AND abs:"cannon" AND year:2015'
+    assert interpret("cannon 2015", today=TODAY).relaxed() is None
     # But a word like "the" alone is no concept, though the thesaurus has "The Sun".
     assert solr("the sun") == "uat_id:1693" and solr("the") == 'abs:"the"'
     # With nothing read at all, what was typed is searched for.

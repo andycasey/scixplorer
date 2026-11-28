@@ -23,7 +23,9 @@ The rules, in the order they are tried on each word:
 8. A capitalised word: an author's surname.
 9. Anything else: a word to find in the title, abstract and keywords. Only a
    capital letter (or ``author:``, or ``^``) makes a bare word an author, and
-   no word is left out: ``the`` is sent as it was typed.
+   no word is left out: ``the`` is sent as it was typed. Words that follow one
+   another are one phrase (``the cannon``); should the phrase match nothing,
+   the wider reading is the words wherever they are.
 
 A search that already looks like Solr syntax (``AND``, ``[2000 TO 2010]``) is
 sent as it is.
@@ -191,6 +193,9 @@ class Interpretation:
 def _loosened(reading: Reading) -> Reading:
     if reading.loose is None:
         return reading
+    if reading.kind == "text":
+        # A phrase of words typed one after another: the words, wherever they are.
+        return Reading("words", reading.source, reading.source, reading.loose)
     return Reading(f"{reading.kind} or text", reading.source, reading.value, reading.loose)
 
 
@@ -478,6 +483,8 @@ class _Parser:
         self.last_year = today.year + 2
         self.readings: list[Reading] = []
         self.notes: list[str] = []
+        #: The words of the text being read one after another, the position after the last, and their reading.
+        self._phrase: tuple[list[str], int, Reading] | None = None
         self.journals = _journals()
         self.thesaurus = _thesaurus()
 
@@ -899,5 +906,22 @@ class _Parser:
             # "^casey": the caret says a first author, whatever the case of the name.
             self._add("first author", self._source(position, position + 1), text, Document.first_author == text)
         else:
-            self._add("text", text, text, Document.abs == text)
+            self._text(position, text)
         return position + 1
+
+    def _text(self, position: int, text: str) -> None:
+        """A word of the text; with the words of the text straight before it, one phrase."""
+        words = [text]
+        held = self._phrase
+        if held is not None and held[1] == position and self.readings[-1] is held[2] and not self.tokens[position - 1].comma:
+            words = [*held[0], text]
+            self.readings.pop()
+        if len(words) == 1:
+            self._add("text", text, text, Document.abs == text)
+        else:
+            phrase = " ".join(words)
+            apart: Expr = Document.abs == words[0]
+            for word in words[1:]:
+                apart = apart & (Document.abs == word)
+            self._add("text", phrase, f'"{phrase}"', Document.abs == phrase, apart)
+        self._phrase = (words, position + 1, self.readings[-1])

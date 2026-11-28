@@ -63,7 +63,7 @@ Each word is tried against these rules in order, and the first that fits wins:
 | `Kewley, L. J.`, `L. J. Kewley`, `van der Marel` | an author with initials |
 | `exoplanets`, `hot jupiters`, `black hole` | the longest run of words that names a [UAT concept]({{< ref "usage/vocabularies" >}}), ignoring case and a plural ending |
 | `Kewley` | a capitalised word is an author's surname |
-| `halos`, `kewley` | any other word is searched in the title, abstract and keywords; a lower-case word that the thesaurus does not use may be a surname typed without its capital, so it matches an author or the text |
+| `halos`, `kewley`, `the cannon` | any other word is searched in the title, abstract and keywords: a word in lower case is never an author, no word is left out, and words that follow one another are one phrase |
 
 A few more things it understands:
 
@@ -77,14 +77,14 @@ A few more things it understands:
   `scix -n 50 -q 'author:"Kewley, L"' -title:erratum`.
 
 If a search matches nothing, `scix` widens it once and tells you: a surname is also searched as a
-word, and a concept also as its words. So `scix Hubble tension` finds papers about the Hubble tension,
-not papers by Edwin Hubble.
+word, a concept also as its words, and a phrase as its words wherever they are. So
+`scix Hubble tension` finds papers about the Hubble tension, not papers by Edwin Hubble.
 
 A capital letter is all that makes a bare word an author, so `scix The Cannon` asks for papers by The
 and by Cannon. When a word was read that way, `--explain` and the `?` key of the browser say so in a
-hint, as do the results when they had to be widened. In lower case a word is searched in the text, and
-as an author too if the thesaurus does not know it: `scix the cannon` finds papers that mention a
-cannon as well as papers by Cannon.
+hint, as do the results when they had to be widened. In lower case a word is only ever searched in
+the text: `scix the cannon` sends `abs:"the cannon"`, and `scix kewley 2008` finds papers of 2008
+that mention Kewley, not the papers she wrote.
 
 {{< callout type="info" >}}
 Concepts are recognised once the thesaurus is downloaded, because it is
