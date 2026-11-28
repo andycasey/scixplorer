@@ -48,15 +48,15 @@ case and about 60 to 100 in a normal run:
 | `test_records.py` (deferred fields, at most 4) | 4 | 1 |
 | `test_exactness.py` (`=field` table at most 7, author counts 2, `=bibcode` 2) | 11 | 6 |
 | `test_query_syntax.py` | 27 | 27 |
-| `test_operators.py` | 9 | 9 |
+| `test_operators.py` | 7 | 7 |
 | `test_paging.py` | 8 | 8 |
 | `test_services.py` (one request per service) | 6 | 6 |
 | `test_libraries.py` | 2 | 2 |
 | `test_authors.py` (per-author arrays and `pos()`: all checks in one request, then one per check, at most 9) | 10 | 1 |
-| **`--live`** | **90** | **64** |
+| **`--live`** | **88** | **62** |
 | `test_libraries.py` with `--live-library` (paging at most 4) | +10 | +9 |
 | `test_libraries_write.py` with `--live-write` (16 changes, 6 deletions) | +22 | +22 |
-| **With both flags** | **122** | **95** |
+| **With both flags** | **120** | **93** |
 
 Retries are extra: the live client retries a 502/503/504 once, and the retry
 counts. The schema-drift test makes one request to GitHub, which is not counted.
@@ -144,8 +144,7 @@ What to change when an assumption is broken:
 | `test_exactness.py::test_first_author_field` | `first_author:"…"` matches the first author | `Document.first_author` |
 | `test_operators.py::test_citations_of_a_record` | `citations(bibcode:"X")` returns records citing X | `Document.citations` |
 | `test_operators.py::test_references_of_a_record` | `references(bibcode:"X")` returns X's references | `Document.references` |
-| `test_operators.py::test_operator_accepts_fielded_query[...]` | `trending`, `useful`, `reviews`, `similar` accept a fielded sub-query | That operator in `models/document.py` |
-| `test_operators.py::test_operator_accepts_raw_string` | `trending(exoplanets)` is accepted | `document._operand` (str arguments) |
+| `test_operators.py::test_operator_accepts_fielded_query[...]` | `useful`, `reviews`, `similar` accept a fielded sub-query | That operator in `models/document.py` |
 | `test_operators.py::test_topn_takes_the_top_of_a_sorted_query` | `topn(5, a AND b, citation_count desc)` is the top five | `Document.top_n`; `solr._func_arg` (parenthesise the sub-query if this fails) |
 | `test_paging.py::test_default_sort_is_accepted` | `sort=score desc,id asc` is accepted | `search._sort` (the `id` tiebreaker) |
 | `test_paging.py::test_sort_by_citation_count` | `citation_count desc,id asc` sorts | `solr.compile_order`; `search._sort` |
@@ -197,6 +196,7 @@ What to change when an assumption is broken:
 
 ## Not covered
 
+- `Document.trending()`, and an operator given a raw string (`trending(exoplanets)`): ADS often takes longer over `trending()` than the client waits (`config.timeout`, 30 seconds), so a test of it failed on some nights whatever the client sent.
 - Library permissions (`get_permissions`, `set_permissions`) and `transfer`: they need a second ADS account.
 - The lower bound of a month-precision range: `test_month_precision_date_range` checks that the upper month is included in full and that nothing outside the range is returned, but not that all of the first month is included (that would need another request).
 - `=author` narrowing is checked on one prolific author; a name with no initial-only variants would make the strict test fail without any client bug.
